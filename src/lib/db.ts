@@ -68,7 +68,8 @@ export type Config = {
     fromEmail?: string;
     fromName?: string;
     notifyEmail?: string; // quem recebe o aviso de venda
-    templates: { received: boolean; reminder: boolean; paid: boolean; shipped: boolean; delivered: boolean; newSale: boolean };
+    // code, shipped, movement e delivered são da transportadora
+    templates: { received: boolean; reminder: boolean; paid: boolean; code: boolean; shipped: boolean; movement: boolean; delivered: boolean; newSale: boolean };
   };
   carrier: {
     name: string;
@@ -78,6 +79,7 @@ export type Config = {
     cnpj?: string;
     address?: string;
     phone?: string; // DDD + número, só dígitos. Vazio = usa o contato da loja
+    sacEmail?: string; // SAC mostrado no site e resposta dos e-mails de rastreio. Vazio = e-mail do suporte da loja
     domain?: string; // domínio próprio do site da transportadora, sem https nem www
     domainOn?: boolean; // já conferido: os links passam a usar o domínio
     inboundKeyHash?: string; // chave que o seu sistema usa para falar com a loja (só o hash é guardado)
@@ -144,9 +146,9 @@ export const DEFAULT_CONFIG: Config = {
     fromEmail: 'contato@achadinhoshow.com.br',
     fromName: 'AchadinhoShow',
     notifyEmail: '',
-    templates: { received: true, reminder: true, paid: true, shipped: true, delivered: true, newSale: true },
+    templates: { received: true, reminder: true, paid: true, code: true, shipped: true, movement: true, delivered: true, newSale: true },
   },
-  carrier: { name: 'Transportadora RN', baseUrl: '', apiKey: '', totalDays: 45, cnpj: '00021607000158', address: 'Rua Padre Taddei, 10 - Pari, São Paulo - SP, 03028-020', phone: '11972182122', domain: 'transportadorarns.shop', domainOn: false, inboundKeyHash: '', inboundKeyHint: '' },
+  carrier: { name: 'Transportadora RN', baseUrl: '', apiKey: '', totalDays: 45, cnpj: '00021607000158', address: 'Rua Padre Taddei, 10 - Pari, São Paulo - SP, 03028-020', phone: '11972182122', sacEmail: 'sac@transportadorarns.shop', domain: 'transportadorarns.shop', domainOn: false, inboundKeyHash: '', inboundKeyHint: '' },
   store: {
     name: 'AchadinhoShow',
     supportEmail: 'suporte@achadinhoshow.com.br',

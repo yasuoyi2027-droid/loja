@@ -12,7 +12,6 @@ export const dynamic = 'force-dynamic';
 export default async function CarrierHome() {
   const cfg = await getConfig();
   const { name, totalDays: days } = cfg.carrier;
-  const store = cfg.store.name;
   const { wa, phone, email } = carrierContacts(cfg);
   const address = cfg.carrier.address;
 
@@ -40,9 +39,9 @@ export default async function CarrierHome() {
 
   const faq = [
     { q: 'Onde encontro o código de rastreio?', a: `Ele é gerado junto com o pedido. Aparece na página de confirmação da compra e nos e-mails de pagamento confirmado e de envio. Começa com RN e tem 12 caracteres (RN + 10 números).` },
-    { q: 'Posso rastrear pelo número do pedido?', a: `Pode. Digite no campo de rastreio o número do pedido da ${store} (começa com AS).` },
+    { q: 'Posso rastrear pelo número do pedido?', a: 'Pode. Digite no campo de rastreio o número do pedido que você recebeu na compra (começa com AS).' },
     { q: 'Quando o prazo começa a contar?', a: `A partir da movimentação “Objeto postado”. O prazo máximo é de ${days} dias corridos.` },
-    { q: 'O rastreio não atualizou. É normal?', a: 'Sim. Só aparecem movimentações registradas de fato, e entre um centro de distribuição e outro a encomenda pode ficar alguns dias sem novidade.' },
+    { q: 'O rastreio não atualizou. É normal?', a: 'Sim. O rastreio muda quando a encomenda passa por uma nova etapa, e entre um centro de distribuição e outro a encomenda pode ficar alguns dias sem novidade.' },
     { q: 'Não vou estar em casa no dia da entrega. E agora?', a: 'Fale com o atendimento informando o código de rastreio para combinar a entrega.' },
     { q: 'Minha encomenda passou do prazo.', a: 'Fale com o atendimento com o código de rastreio em mãos. Verificamos a situação e damos retorno.' },
   ];

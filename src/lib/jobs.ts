@@ -3,7 +3,9 @@
 // e uma chamada diária (vercel.json) garante que rodem mesmo sem visitas.
 import { DB } from './db';
 import { setOrderStatus } from './orders';
-import { sendEmail, tplReminder } from './email';
+import { sendEmail } from './email';
+import { mailReminder } from './email-templates';
+import { checkCarrierDomain } from './carrier-domain';
 import { syncPayment } from './payments';
 import { createBackup, listBackups } from './backup';
 import { cleanLimits } from './ratelimit';
@@ -37,11 +39,13 @@ async function runJobs() {
     }
     const due = store.reminderHours > 0 && age > store.reminderHours * HOUR && age < 48 * HOUR;
     if (due && !o.reminderAt && email.templates.reminder && o.customer.email) {
-      const r = await sendEmail(o.customer.email, `Seu pedido está aguardando o pagamento — ${store.name}`, tplReminder(o, cfg));
+      const r = await sendEmail(o.customer.email, mailReminder(o, cfg));
       if (r.ok) await DB.orders.update(o.id, { reminderAt: new Date().toISOString() });
     }
   }
   await cleanLimits();
+  // domínio da transportadora apontado para cá: os links passam a usar ele sem precisar conferir no painel
+  if (process.env.VERCEL && cfg.carrier.domain && !cfg.carrier.domainOn) await checkCarrierDomain(cfg.carrier.domain);
   const last = (await listBackups())[0];
   if (!last || Date.now() - last.at > 24 * HOUR) await createBackup();
 }

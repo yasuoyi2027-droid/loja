@@ -93,7 +93,7 @@ export default async function TrackPage({ params }: { params: Promise<{ code: st
       </div>
 
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
-        {!data ? <NotFound code={code} wa={wa} email={email} /> : <Result data={data} code={code} wa={wa} email={email} store={cfg.store.name} />}
+        {!data ? <NotFound code={code} wa={wa} email={email} /> : <Result data={data} code={code} wa={wa} email={email} />}
       </div>
     </main>
   );
@@ -123,7 +123,7 @@ function NotFound({ code, wa, email }: { code: string; wa: string; email: string
   );
 }
 
-function Result({ data, code, wa, email, store }: { data: TrackData; code: string; wa: string; email: string; store: string }) {
+function Result({ data, code, wa, email }: { data: TrackData; code: string; wa: string; email: string }) {
   const step = carrierStep(data.status, data.events);
   const head = headline(data, step);
   const events = [...data.events].reverse();
@@ -185,7 +185,7 @@ function Result({ data, code, wa, email, store }: { data: TrackData; code: strin
           </div>
           {data.status === 'pix_pending' && (
             <div className="px-5 sm:px-7 py-3.5 bg-amber-50 border-t border-amber-100 text-[13px] text-amber-900 flex items-start gap-2.5">
-              <Clock className="w-4 h-4 mt-0.5 shrink-0" /> Aguardando a confirmação de pagamento pela {store}. Ainda não há encomenda em transporte.
+              <Clock className="w-4 h-4 mt-0.5 shrink-0" /> Aguardando a confirmação do pagamento. Ainda não há encomenda em transporte.
             </div>
           )}
         </section>
@@ -218,7 +218,7 @@ function Result({ data, code, wa, email, store }: { data: TrackData; code: strin
             })}
           </ol>
           <p className="mt-6 pt-4 border-t border-slate-100 text-[12.5px] text-slate-500 leading-relaxed">
-            Horários de Brasília. Só aparecem movimentações registradas de fato; novas etapas entram aqui assim que acontecem.
+            Horários de Brasília. Novas etapas aparecem aqui assim que são registradas.
           </p>
         </section>
       </div>

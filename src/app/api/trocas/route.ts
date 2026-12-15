@@ -3,6 +3,7 @@ import { DB, newEventId } from '@/lib/db';
 import { clientIp, tooMany } from '@/lib/ratelimit';
 import { isOpenReturn, KIND_LABEL } from '@/lib/returns';
 import { sendEmail } from '@/lib/email';
+import { mailNotice } from '@/lib/email-templates';
 
 const bad = (error: string, status = 400) => NextResponse.json({ ok: false, error }, { status });
 
@@ -24,7 +25,8 @@ export async function POST(req: Request) {
   const id = newEventId();
   const r = await DB.orders.change(order.id, (o) => (o.returns ?? []).some((x) => isOpenReturn(x.status)) ? null : { returns: [...(o.returns ?? []), { id, createdAt: now, updatedAt: now, kind, reason, status: 'aberto', source: 'cliente' }] });
   if (!r?.changed) return bad('Já existe uma solicitação em andamento para este pedido. Nossa equipe vai responder no seu e-mail.', 409);
-  const { email: cfg } = await DB.config.get();
-  if (cfg.notifyEmail) after(() => sendEmail(cfg.notifyEmail!, `${KIND_LABEL[kind]} solicitada · ${order.id}`, `<p>O cliente abriu uma solicitação (${KIND_LABEL[kind]}) no pedido <b>${order.id}</b>. Veja em Trocas, no painel.</p>`));
+  const full = await DB.config.get();
+  const cfg = full.email;
+  if (cfg.notifyEmail) after(() => sendEmail(cfg.notifyEmail!, mailNotice(full, `${KIND_LABEL[kind]} solicitada: ${order.id}`, `${order.customer.name} abriu uma solicitação no pedido ${order.id}.\nMotivo: ${reason}`, '/admin/trocas')));
   return NextResponse.json({ ok: true, protocol: id.toUpperCase() });
 }

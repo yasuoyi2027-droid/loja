@@ -81,7 +81,7 @@ function clean(body: any, cur: Config, host: string) {
     out.email = {
       resendApiKey: track('chave do Resend', secret(e.resendApiKey, cur.email.resendApiKey, 'API key'), cur.email.resendApiKey),
       fromEmail, notifyEmail, fromName: text(e.fromName, 80).replace(/[<>"]/g, ''),
-      templates: { received: bool(t.received), reminder: bool(t.reminder), paid: bool(t.paid), shipped: bool(t.shipped), delivered: bool(t.delivered), newSale: bool(t.newSale) },
+      templates: { received: bool(t.received), reminder: bool(t.reminder), paid: bool(t.paid), code: bool(t.code), shipped: bool(t.shipped), movement: bool(t.movement), delivered: bool(t.delivered), newSale: bool(t.newSale) },
     };
   }
   if (body.carrier) {
@@ -92,11 +92,13 @@ function clean(body: any, cur: Config, host: string) {
     if (cnpj && !validCnpj(cnpj)) throw new Invalid('CNPJ da transportadora inválido. Confira os números.');
     const phone = onlyDigits(c.phone);
     if (phone && phone.length !== 10 && phone.length !== 11) throw new Invalid('Telefone da transportadora: use DDD + número. Ex.: 11987654321');
+    const sacEmail = text(c.sacEmail, 160).toLowerCase();
+    if (sacEmail && !validEmail(sacEmail)) throw new Invalid('E-mail do SAC inválido.');
     const domain = cleanDomain(c.domain);
     if (domain && !validDomain(domain)) throw new Invalid('Domínio da transportadora inválido. Ex.: transportadorarn.com.br');
     if (domain && (domain === cleanDomain(cur.store.siteUrl) || domain === host)) throw new Invalid('Este é o endereço da loja. Use outro domínio para a transportadora.');
     out.carrier = {
-      domain, domainOn: domain === cur.carrier.domain && !!cur.carrier.domainOn, name, cnpj, phone, address: text(c.address, 200), baseUrl: url(c.baseUrl, 'URL base da API'), totalDays: int(c.totalDays, 1, 180, 'Prazo máximo de entrega'),
+      domain, domainOn: domain === cur.carrier.domain && !!cur.carrier.domainOn, name, cnpj, phone, sacEmail, address: text(c.address, 200), baseUrl: url(c.baseUrl, 'URL base da API'), totalDays: int(c.totalDays, 1, 180, 'Prazo máximo de entrega'),
       apiKey: track('chave da transportadora', secret(c.apiKey, cur.carrier.apiKey, 'Chave da API'), cur.carrier.apiKey),
     };
   }

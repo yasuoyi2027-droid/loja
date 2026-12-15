@@ -1,6 +1,6 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 import { DB } from '@/lib/db';
-import { addEvent, setOrderStatus } from '@/lib/orders';
+import { addEvent, notifyMovement, setOrderStatus } from '@/lib/orders';
 import { denyIntegration } from '@/lib/integration';
 import { normalizeCode } from '@/lib/tracking';
 
@@ -39,6 +39,8 @@ export async function POST(req: Request) {
     const r = await DB.orders.change(order.id, (o) =>
       (o.events ?? []).some((e) => e.status.toLowerCase() === status.toLowerCase() && (b.data ? e.date === date : Math.abs(new Date(e.date).getTime() - when.getTime()) < 60_000)) ? null : { events: addEvent(o, ev) });
     duplicate = !!r && !r.changed;
+    // histórico antigo importado de uma vez não vira uma enxurrada de e-mails; com situacao o aviso é o da mudança de status
+    if (r?.changed && !situacao && Date.now() - when.getTime() < 48 * 3_600_000) after(() => notifyMovement(order.id, { ...ev, id: '' }));
   }
   const now = (await DB.orders.get(order.id))!.status;
   if (situacao === 'enviado' && now === 'paid') await setOrderStatus(order.id, 'shipped');

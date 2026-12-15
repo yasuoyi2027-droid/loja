@@ -156,17 +156,19 @@ function OrderTracking({ o, busy, act }: { o: Order; busy: boolean; act: (body: 
   const [custom, setCustom] = useState('');
   const [location, setLocation] = useState('');
   const [when, setWhen] = useState(localNow());
+  const [notify, setNotify] = useState(true);
 
   const events = [{ id: 'created', date: o.createdAt, status: 'Pedido recebido', source: 'system' as const, location: undefined as string | undefined }, ...(o.events ?? [])]
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
   const done = new Set(events.map((e) => e.status));
   const canPay = o.status === 'pix_pending';
+  const canNotify = o.status === 'paid' || o.status === 'shipped';
 
   async function add() {
     const status = stage === '__custom' ? custom.trim() : stage;
     // se a data ficou no minuto atual, grava o instante exato (mantém a ordem com eventos automáticos)
     const date = when === localNow() ? new Date() : new Date(when);
-    const ok = await act({ addEvent: { status, location, date: date.toISOString() } }, 'Movimentação registrada.');
+    const ok = await act({ addEvent: { status, location, date: date.toISOString() }, notify: notify && canNotify }, 'Movimentação registrada.');
     if (ok) { setStage(''); setCustom(''); setLocation(''); setWhen(localNow()); }
   }
 
@@ -222,8 +224,13 @@ function OrderTracking({ o, busy, act }: { o: Order; busy: boolean; act: (body: 
             <input type="datetime-local" value={when} max={localNow()} onChange={(e) => setWhen(e.target.value)} className={inputCls} />
           </label>
         </div>
-        <div className="mt-3">
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
           <Btn icon={Plus} busy={busy} disabled={!stage || (stage === '__custom' && !custom.trim()) || !when} onClick={add}>Registrar movimentação</Btn>
+          {canNotify && (
+            <label className="flex items-center gap-2 text-[13.5px] text-slate-700 cursor-pointer">
+              <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} className="w-4 h-4 accent-brand" /> Avisar o cliente por e-mail
+            </label>
+          )}
         </div>
       </div>
 

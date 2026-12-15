@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { DB } from '@/lib/db';
 import { isAdmin } from '@/lib/auth';
-import { addEvent, setOrderStatus } from '@/lib/orders';
+import { addEvent, notifyMovement, setOrderStatus } from '@/lib/orders';
 import { ORDER_STATUSES, type OrderStatus } from '@/lib/tracking';
 
 const bad = (error: string, status = 400) => NextResponse.json({ ok: false, error }, { status });
@@ -44,6 +44,8 @@ export async function POST(req: Request) {
     await DB.orders.update(id, { trackingCode: code || undefined });
   }
 
+  let email: string = 'none';
+
   // 3) movimentação manual
   if (body.addEvent) {
     const status = String(body.addEvent.status ?? '').trim().slice(0, 120);
@@ -53,13 +55,13 @@ export async function POST(req: Request) {
     if (date.getTime() > Date.now() + 60_000) return bad('A data da movimentação não pode estar no futuro.');
     const ev = { date: date.toISOString(), status, location: String(body.addEvent.location ?? '').trim().slice(0, 80) || undefined, source: 'manual' as const };
     await DB.orders.change(id, (o) => ({ events: addEvent(o, ev) }));
+    if (body.notify === true) email = await notifyMovement(id, { ...ev, id: '' });
   }
   if (body.removeEvent) {
     await DB.orders.change(id, (o) => ({ events: (o.events ?? []).filter((e) => e.id !== body.removeEvent) }));
   }
 
   // 4) status (dispara e-mail e registra a movimentação com a hora real)
-  let email: string = 'none';
   if (body.status !== undefined) {
     if (!ORDER_STATUSES.includes(body.status)) return bad('Status inválido.');
     const res = await setOrderStatus(id, body.status as OrderStatus);

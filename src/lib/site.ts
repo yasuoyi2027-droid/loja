@@ -21,11 +21,12 @@ export function contacts(cfg: Config) {
   return { wa: wa.length >= 12 && !/^550+$/.test(wa) ? wa : '', email: cfg.store.supportEmail || '' };
 }
 
-/** Contatos da transportadora. Sem telefone próprio, vale o contato da loja. */
+/** Contatos da transportadora. O que não estiver preenchido vem do contato da loja. */
 export function carrierContacts(cfg: Config) {
   const store = contacts(cfg);
+  const email = cfg.carrier.sacEmail || store.email;
   const phone = (cfg.carrier.phone || '').replace(/\D/g, '');
-  if (!phone) return { ...store, phone: '' };
+  if (!phone) return { ...store, email, phone: '' };
   // só celular (11 dígitos) vira botão de WhatsApp
-  return { wa: phone.length === 11 ? `55${phone}` : '', phone, email: store.email };
+  return { wa: phone.length === 11 ? `55${phone}` : '', phone, email };
 }

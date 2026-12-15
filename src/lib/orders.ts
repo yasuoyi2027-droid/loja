@@ -1,7 +1,8 @@
 // Regras de mudança de status de pedido — usadas pelo admin e pelo webhook do gateway.
 import { DB, makeTrackingCode, newEventId, type Order } from './db';
 import type { OrderStatus, TrackingEvent } from './tracking';
-import { sendEmail, tplDelivered, tplNewSale, tplPaid, tplReceived, tplShipped } from './email';
+import { sendEmail, type SendResult } from './email';
+import { mailCode, mailDelivered, mailMovement, mailNewSale, mailPaid, mailReceived, mailShipped, type Mail } from './email-templates';
 
 const SYSTEM_EVENT: Partial<Record<OrderStatus, string>> = {
   paid: 'Pagamento confirmado',
@@ -17,6 +18,8 @@ export function addEvent(order: Order, ev: Omit<TrackingEvent, 'id'>): TrackingE
   events.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
   return events;
 }
+
+const outcome = (r: SendResult[]): EmailOutcome => (r.every((x) => x.ok) ? 'sent' : r.some((x) => x.reason === 'no-api-key') ? 'not-configured' : 'failed');
 
 type StatusResult = { order: Order | null; email: EmailOutcome; changed: boolean; error?: string };
 
@@ -48,26 +51,36 @@ export async function setOrderStatus(id: string, status: OrderStatus, opt: { onl
 
   const cfg = await DB.config.get();
   const tpl = cfg.email.templates;
-  let html = '';
-  let subject = '';
-  if (status === 'paid' && tpl.paid) { subject = `Pagamento confirmado — ${cfg.store.name}`; html = tplPaid(updated, cfg); }
-  else if (status === 'shipped' && tpl.shipped) { subject = `Seu pedido foi enviado — ${cfg.store.name}`; html = tplShipped(updated, cfg); }
-  else if (status === 'delivered' && tpl.delivered) { subject = `Pedido entregue — ${cfg.store.name}`; html = tplDelivered(updated, cfg); }
-  else if (status === 'paid' || status === 'shipped' || status === 'delivered') return { order: updated, email: 'disabled', changed };
-  else return { order: updated, email: 'none', changed };
+  if (status !== 'paid' && status !== 'shipped' && status !== 'delivered') return { order: updated, email: 'none', changed };
+  const mails: Mail[] = [];
+  if (status === 'paid') {
+    if (tpl.paid) mails.push(mailPaid(updated, cfg)); // loja: recibo da compra
+    if (tpl.code) mails.push(mailCode(updated, cfg)); // transportadora: código de rastreio
+  } else if (status === 'shipped' && tpl.shipped) mails.push(mailShipped(updated, cfg));
+  else if (status === 'delivered' && tpl.delivered) mails.push(mailDelivered(updated, cfg));
+  if (!mails.length) return { order: updated, email: 'disabled', changed };
 
   if (!updated.customer.email) return { order: updated, email: 'no-recipient', changed };
-  const sent = await sendEmail(updated.customer.email, subject, html);
-  return { order: updated, email: sent.ok ? 'sent' : sent.reason === 'no-api-key' ? 'not-configured' : 'failed', changed };
+  return { order: updated, email: outcome(await Promise.all(mails.map((m) => sendEmail(updated.customer.email, m)))), changed };
+}
+
+/** Avisa o cliente de uma movimentação nova. As etapas que mudam o pedido (pago, postado, entregue) já têm e-mail próprio. */
+export async function notifyMovement(id: string, ev: TrackingEvent): Promise<EmailOutcome> {
+  if (Object.values(SYSTEM_EVENT).some((s) => s!.toLowerCase() === ev.status.toLowerCase())) return 'none';
+  const [order, cfg] = [await DB.orders.get(id), await DB.config.get()];
+  if (!order || (order.status !== 'paid' && order.status !== 'shipped')) return 'none';
+  if (!cfg.email.templates.movement) return 'disabled';
+  if (!order.customer.email) return 'no-recipient';
+  return outcome([await sendEmail(order.customer.email, mailMovement(order, cfg, ev))]);
 }
 
 /** E-mails de pedido novo: confirmação para o cliente e aviso para a loja. Nunca atrapalha a compra. */
 export async function notifyNewOrder(order: Order) {
   const cfg = await DB.config.get();
-  const { email, store } = cfg;
+  const { email } = cfg;
   const jobs: Promise<unknown>[] = [];
-  if (email.templates.received && order.customer.email) jobs.push(sendEmail(order.customer.email, `Recebemos seu pedido — ${store.name}`, tplReceived(order, cfg)));
-  if (email.templates.newSale && email.notifyEmail) jobs.push(sendEmail(email.notifyEmail, `Novo pedido ${order.id}`, tplNewSale(order, cfg, false)));
+  if (email.templates.received && order.customer.email) jobs.push(sendEmail(order.customer.email, mailReceived(order, cfg)));
+  if (email.templates.newSale && email.notifyEmail) jobs.push(sendEmail(email.notifyEmail, mailNewSale(order, cfg, false)));
   await Promise.allSettled(jobs);
 }
 
@@ -84,7 +97,7 @@ export async function confirmPayment(id: string): Promise<'paid' | 'ignored' | '
     if (res.changed) {
       const cfg = await DB.config.get();
       const { email } = cfg;
-      if (email.templates.newSale && email.notifyEmail) await sendEmail(email.notifyEmail, `Pagamento confirmado ${id}`, tplNewSale(res.order, cfg, true));
+      if (email.templates.newSale && email.notifyEmail) await sendEmail(email.notifyEmail, mailNewSale(res.order, cfg, true));
       return 'paid';
     }
     order = res.order; // mudou enquanto isso: segue com a situação atual

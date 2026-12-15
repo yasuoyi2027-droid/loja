@@ -1,7 +1,7 @@
 import '@fontsource-variable/inter';
 import type { Metadata, Viewport } from 'next';
 import { getConfig } from '@/lib/page-data';
-import { carrierMark } from '@/components/carrier/brand';
+import { carrierMark } from '@/lib/carrier-mark';
 import { CarrierFooter, CarrierHeader } from '@/components/carrier/chrome';
 
 export const dynamic = 'force-dynamic';
@@ -14,7 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: { default: `${name} — Rastreamento de encomendas`, template: `%s — ${name}` },
     description: `Rastreie sua encomenda na ${name}: cada movimentação com data, hora e local.`,
-    icons: { icon: `data:image/svg+xml,${encodeURIComponent(icon)}` },
+    icons: mark === 'RN' ? { icon: '/images/marca/rn.svg', apple: '/images/marca/rn.png' } : { icon: `data:image/svg+xml,${encodeURIComponent(icon)}` },
   };
 }
 
@@ -25,7 +25,7 @@ export default async function CarrierLayout({ children }: { children: React.Reac
     <div className="carrier-root">
       <CarrierHeader name={cfg.carrier.name} />
       <div className="flex-1">{children}</div>
-      <CarrierFooter name={cfg.carrier.name} store={cfg.store.name} cnpj={cfg.carrier.cnpj} address={cfg.carrier.address} />
+      <CarrierFooter name={cfg.carrier.name} cnpj={cfg.carrier.cnpj} address={cfg.carrier.address} />
     </div>
   );
 }

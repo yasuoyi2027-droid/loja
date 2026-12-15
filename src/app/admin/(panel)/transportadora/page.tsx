@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Building2, CalendarClock, Code2, ExternalLink, FlaskConical, Globe, KeyRound, MapPin, PackagePlus, Phone, PlugZap, Trash2, Truck, Type } from 'lucide-react';
+import { AtSign, Building2, CalendarClock, Code2, ExternalLink, FlaskConical, Globe, KeyRound, MapPin, PackagePlus, Phone, PlugZap, Trash2, Truck, Type } from 'lucide-react';
 import { api, Btn, Card, CopyBtn, Field, Loading, Notice, PageHeader, Pill, SaveBar, cx, inputCls, useConfig, useToast } from '@/components/admin/ui';
 import { cleanDomain, validDomain } from '@/lib/carrier-url';
 import { fmtCnpj, fmtPhone, onlyDigits, validCnpj } from '@/lib/validators';
@@ -59,6 +59,8 @@ export default function TransportadoraAdmin() {
             <Field icon={MapPin} label="Endereço completo" value={c.address} onChange={(v) => patch('carrier', { address: v })} placeholder="Rua, número, bairro, cidade/UF, CEP" />
             <Field icon={Phone} label="Telefone / WhatsApp" value={c.phone} onChange={(v) => patch('carrier', { phone: v })} placeholder="11987654321" mono
               hint="DDD + número. Celular também vira botão de WhatsApp. Em branco, vale o contato da loja." ok={/^\d{10,11}$/.test(onlyDigits(c.phone)) ? fmtPhone(c.phone) : undefined} />
+            <Field icon={AtSign} label="E-mail do SAC" value={c.sacEmail} onChange={(v) => patch('carrier', { sacEmail: v.trim() })} placeholder="sac@transportadora.com.br"
+              hint="Aparece no site e recebe as respostas dos e-mails de rastreio. Para ter caixa de entrada, veja E-mails." />
             <Field icon={CalendarClock} label="Prazo máximo de entrega (dias)" type="number" value={c.totalDays} onChange={(v) => patch('carrier', { totalDays: v })}
               hint="Aparece no checkout, nos e-mails e no site da transportadora." />
           </div>
