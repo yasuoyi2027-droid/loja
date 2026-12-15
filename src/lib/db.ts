@@ -153,7 +153,7 @@ export const DEFAULT_CONFIG: Config = {
     supportEmail: 'suporte@achadinhoshow.com.br',
     supportWhatsapp: '5511921880012',
     promoText: '🔥 CUPOM JÁ APLICADO NO PIX · FRETE COM DESCONTO · ENTREGA EM TODO O BRASIL',
-    siteUrl: '',
+    siteUrl: 'https://achadinhoshow.shop',
     campaignName: '',
     campaignEnds: '',
     expireDays: 5,
