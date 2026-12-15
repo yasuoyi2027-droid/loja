@@ -93,7 +93,7 @@ export default function GatewayPage() {
               <details className="rounded-xl border border-slate-200" open={!!(g.productHash || g.offerHash) || undefined}>
                 <summary className="cursor-pointer px-3.5 py-3 text-[13.5px] font-medium text-slate-700">Códigos de produto e oferta (opcional)</summary>
                 <div className="space-y-4 px-3.5 pb-3.5">
-                <p className="text-[13px] text-slate-500 leading-snug">Deixe em branco para cobrar só com o token. Preencha apenas se a IronPay recusar a cobrança pedindo esses códigos.</p>
+                <p className="text-[13px] text-slate-500 leading-snug">Em branco, a loja usa sozinha o produto cadastrado na sua conta da IronPay. Preencha só para escolher outro.</p>
                 <Field label="Código do produto" value={g.productHash} onChange={(v) => patch('gateway', { productHash: v.trim() })} mono hint="O “hash” do produto cadastrado na IronPay." />
                 <Field label="Código da oferta" value={g.offerHash} onChange={(v) => patch('gateway', { offerHash: v.trim() })} mono hint="Pode colar o link de checkout da oferta: o código é o final dele." />
                 <Btn small variant="outline" icon={PackageSearch} busy={finding} disabled={!g.secretKey} onClick={findProducts}>Buscar meus produtos na IronPay</Btn>
