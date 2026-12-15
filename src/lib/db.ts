@@ -147,7 +147,7 @@ export const DEFAULT_CONFIG: Config = {
     notifyEmail: '',
     templates: { received: true, reminder: true, paid: true, shipped: true, delivered: true, newSale: true },
   },
-  carrier: { name: 'Transportadora RN', baseUrl: '', apiKey: '', totalDays: 45, cnpj: '00021607000158', address: 'Rua Padre Taddei, 10 - Pari, São Paulo - SP, 03028-020', phone: '11972182122', domain: '', domainOn: false, inboundKeyHash: '', inboundKeyHint: '' },
+  carrier: { name: 'Transportadora RN', baseUrl: '', apiKey: '', totalDays: 45, cnpj: '00021607000158', address: 'Rua Padre Taddei, 10 - Pari, São Paulo - SP, 03028-020', phone: '11972182122', domain: 'transportadorarns.shop', domainOn: false, inboundKeyHash: '', inboundKeyHint: '' },
   store: {
     name: 'AchadinhoShow',
     supportEmail: 'suporte@achadinhoshow.com.br',
