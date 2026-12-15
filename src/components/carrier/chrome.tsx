@@ -62,7 +62,7 @@ export async function CarrierFooter({ name, store, cnpj, address }: { name: stri
       </div>
       <div className="border-t border-white/10">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 text-[12.5px] text-white/50 flex flex-wrap gap-x-6 gap-y-1 justify-between">
-          <span>© {new Date().getFullYear()} {name}{cnpj && <> · CNPJ {fmtCnpj(cnpj)}</>} · <Link href="/privacidade" className="underline hover:text-white">Privacidade</Link></span>
+          <span>© {new Date().getFullYear()} {name}{cnpj && <> · CNPJ {fmtCnpj(cnpj)}</>}{storeUrl && <> · <Link href={`${storeUrl.replace(/\/$/, '')}/privacidade`} className="underline hover:text-white">Privacidade</Link></>}</span>
           <span>Só aparecem movimentações registradas de fato. Nada avança sozinho.</span>
         </div>
       </div>
