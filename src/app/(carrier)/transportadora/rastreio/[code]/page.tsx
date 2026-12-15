@@ -1,10 +1,10 @@
-import Link from 'next/link';
+import { CarrierLink as Link } from '@/components/carrier/link';
 import type { Metadata } from 'next';
 import {
   AlertTriangle, BadgeCheck, Ban, Boxes, CalendarClock, Check, ChevronRight, CircleDot, ClipboardList, Clock, FileText, Mail, MapPin, MapPinned,
   MessageCircle, PackageCheck, PackagePlus, PackageSearch, Truck, Warehouse, type LucideIcon,
 } from 'lucide-react';
-import { DB } from '@/lib/db';
+import { getConfig } from '@/lib/page-data';
 import { lookupTracking, type TrackData } from '@/lib/track';
 import { CARRIER_STEPS, carrierStep, isValidRnCode, looksLikeRnCode, normalizeCode } from '@/lib/tracking';
 import { CopyCode, TrackActions, TrackSearch } from '@/components/carrier/client';
@@ -76,8 +76,8 @@ function headline(d: TrackData, step: number): { tone: Tone; pill: string; title
 export default async function TrackPage({ params }: { params: Promise<{ code: string }> }) {
   const code = readCode((await params).code);
   const data = await lookupTracking(code);
-  const cfg = DB.config.get();
-  const { wa, email } = carrierContacts();
+  const cfg = await getConfig();
+  const { wa, email } = carrierContacts(cfg);
 
   return (
     <main>

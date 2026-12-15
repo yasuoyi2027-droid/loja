@@ -13,7 +13,7 @@ const EN = Object.fromEntries(Object.entries(PT).map(([a, b]) => [b, a]));
  * Sem "status", devolve os pedidos pagos (os que precisam ser postados).
  */
 export async function GET(req: Request) {
-  const deny = denyIntegration(req);
+  const deny = await denyIntegration(req);
   if (deny) return deny;
   const q = new URL(req.url).searchParams;
   const status = q.get('status') || 'pago';
@@ -23,7 +23,7 @@ export async function GET(req: Request) {
   const limit = Math.min(200, Math.max(1, Number(q.get('limite')) || 100));
   const page = Math.max(1, Number(q.get('pagina')) || 1);
 
-  let list = status === 'todos' ? DB.orders.list() : DB.orders.byStatus(PT[status]);
+  let list = status === 'todos' ? await DB.orders.list() : await DB.orders.byStatus(PT[status]);
   if (since) { const t = new Date(since).getTime(); list = list.filter((o) => new Date(o.createdAt).getTime() >= t); }
   return NextResponse.json({
     ok: true,

@@ -14,12 +14,12 @@ const text = (v: unknown, max: number) => String(v ?? '').replace(/[\u0000-\u001
  * Enviar a mesma movimentação de novo não duplica.
  */
 export async function POST(req: Request) {
-  const deny = denyIntegration(req);
+  const deny = await denyIntegration(req);
   if (deny) return deny;
   const b = await req.json().catch(() => null);
   if (!b) return bad('JSON inválido.');
   const code = normalizeCode(b.codigo);
-  const order = code ? DB.orders.byTracking(code) || DB.orders.get(code) : undefined;
+  const order = code ? (await DB.orders.byTracking(code)) || (await DB.orders.get(code)) : undefined;
   if (!order) return bad('Código não encontrado.', 404);
   if (order.status === 'canceled') return bad('Este pedido está cancelado.', 409);
   if (order.status === 'pix_pending') return bad('Este pedido ainda não foi pago.', 409);
@@ -35,13 +35,14 @@ export async function POST(req: Request) {
 
   let duplicate = false;
   if (status) {
-    const fresh = DB.orders.get(order.id)!;
-    duplicate = (fresh.events ?? []).some((e) => e.status.toLowerCase() === status.toLowerCase() && (b.data ? e.date === date : Math.abs(new Date(e.date).getTime() - when.getTime()) < 60_000));
-    if (!duplicate) DB.orders.update(order.id, { events: addEvent(fresh, { date, status, location: text(b.local, 80) || undefined, source: 'carrier' }) });
+    const ev = { date, status, location: text(b.local, 80) || undefined, source: 'carrier' as const };
+    const r = await DB.orders.change(order.id, (o) =>
+      (o.events ?? []).some((e) => e.status.toLowerCase() === status.toLowerCase() && (b.data ? e.date === date : Math.abs(new Date(e.date).getTime() - when.getTime()) < 60_000)) ? null : { events: addEvent(o, ev) });
+    duplicate = !!r && !r.changed;
   }
-  const now = DB.orders.get(order.id)!.status;
+  const now = (await DB.orders.get(order.id))!.status;
   if (situacao === 'enviado' && now === 'paid') await setOrderStatus(order.id, 'shipped');
   if (situacao === 'entregue' && now !== 'delivered') await setOrderStatus(order.id, 'delivered');
-  const o = DB.orders.get(order.id)!;
+  const o = (await DB.orders.get(order.id))!;
   return NextResponse.json({ ok: true, duplicada: duplicate, pedido: o.id, situacao: { paid: 'pago', shipped: 'enviado', delivered: 'entregue' }[o.status as 'paid'] ?? o.status });
 }

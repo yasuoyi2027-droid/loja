@@ -8,6 +8,7 @@ export type ShopInfo = {
   storeName: string;
   carrierName: string;
   maxDays: number;
+  carrierUrl: string; // domínio próprio da transportadora, ou vazio
 };
 
 const Ctx = createContext<ShopInfo | null>(null);

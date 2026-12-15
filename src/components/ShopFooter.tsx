@@ -1,5 +1,5 @@
-import Link from 'next/link';
-import { DB } from '@/lib/db';
+import { ShopLink as Link } from '@/components/ShopLink';
+import { getConfig } from '@/lib/page-data';
 import { contacts } from '@/lib/site';
 import { fmtCnpj, fmtPhone } from '@/lib/validators';
 
@@ -12,8 +12,8 @@ const LINKS = [
 ];
 
 /** Rodapé da loja com os dados da empresa (obrigatórios em loja online: Decreto 7.962/2013). */
-export function ShopFooter() {
-  const cfg = DB.config.get();
+export async function ShopFooter() {
+  const cfg = await getConfig();
   const { store } = cfg;
   const { wa } = contacts(cfg);
   return (

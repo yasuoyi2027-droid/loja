@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { DB, type Config } from '@/lib/db';
 import { auditHere, isAdmin } from '@/lib/auth';
+import { requestHost } from '@/lib/carrier-host';
+import { cleanDomain, validDomain } from '@/lib/carrier-url';
 import { cleanCnpj, onlyDigits, validCnpj, validEmail } from '@/lib/validators';
 
 export const dynamic = 'force-dynamic';
@@ -42,7 +44,7 @@ const hashCode = (v: unknown, label: string) => {
   return s;
 };
 
-function clean(body: any, cur: Config) {
+function clean(body: any, cur: Config, host: string) {
   const out: { [K in keyof Config]?: Partial<Config[K]> } = {};
   const changedSecrets: string[] = [];
   const track = (label: string, next: string, prev?: string) => { if (next !== (prev ?? '')) changedSecrets.push(label); return next; };
@@ -90,8 +92,11 @@ function clean(body: any, cur: Config) {
     if (cnpj && !validCnpj(cnpj)) throw new Invalid('CNPJ da transportadora inválido. Confira os números.');
     const phone = onlyDigits(c.phone);
     if (phone && phone.length !== 10 && phone.length !== 11) throw new Invalid('Telefone da transportadora: use DDD + número. Ex.: 11987654321');
+    const domain = cleanDomain(c.domain);
+    if (domain && !validDomain(domain)) throw new Invalid('Domínio da transportadora inválido. Ex.: transportadorarn.com.br');
+    if (domain && (domain === cleanDomain(cur.store.siteUrl) || domain === host)) throw new Invalid('Este é o endereço da loja. Use outro domínio para a transportadora.');
     out.carrier = {
-      name, cnpj, phone, address: text(c.address, 200), baseUrl: url(c.baseUrl, 'URL base da API'), totalDays: int(c.totalDays, 1, 180, 'Prazo máximo de entrega'),
+      domain, domainOn: domain === cur.carrier.domain && !!cur.carrier.domainOn, name, cnpj, phone, address: text(c.address, 200), baseUrl: url(c.baseUrl, 'URL base da API'), totalDays: int(c.totalDays, 1, 180, 'Prazo máximo de entrega'),
       apiKey: track('chave da transportadora', secret(c.apiKey, cur.carrier.apiKey, 'Chave da API'), cur.carrier.apiKey),
     };
   }
@@ -105,6 +110,7 @@ function clean(body: any, cur: Config) {
     if (wa && wa.length < 12) throw new Invalid('WhatsApp: use DDI + DDD + número. Ex.: 5511987654321');
     const cnpj = cleanCnpj(s.cnpj);
     if (cnpj && !validCnpj(cnpj)) throw new Invalid('CNPJ inválido. Confira os números.');
+    if (s.siteUrl && cur.carrier.domain && cleanDomain(s.siteUrl) === cur.carrier.domain) throw new Invalid('Este domínio está em uso no site da transportadora.');
     const campaignEnds = text(s.campaignEnds, 10);
     if (campaignEnds && !/^\d{4}-\d{2}-\d{2}$/.test(campaignEnds)) throw new Invalid('Data de fim da campanha inválida.');
     out.store = {
@@ -118,7 +124,7 @@ function clean(body: any, cur: Config) {
 
 export async function GET() {
   if (!(await isAdmin())) return NextResponse.json({ ok: false, error: 'não autorizado' }, { status: 401 });
-  return NextResponse.json(publicView(DB.config.get()));
+  return NextResponse.json(publicView(await DB.config.get()));
 }
 
 export async function POST(req: Request) {
@@ -126,8 +132,8 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => null);
   if (!body || typeof body !== 'object') return NextResponse.json({ ok: false, error: 'requisição inválida' }, { status: 400 });
   try {
-    const { out, changedSecrets } = clean(body, DB.config.get());
-    const next = DB.config.patch(out);
+    const { out, changedSecrets } = clean(body, await DB.config.get(), requestHost(req.headers));
+    const next = await DB.config.patch(out);
     const names: Record<string, string> = { pixel: 'pixels', gateway: 'pagamento', email: 'e-mails', carrier: 'transportadora', store: 'loja' };
     await auditHere('config', Object.keys(out).map((k) => names[k]).join(', '));
     for (const c of changedSecrets) await auditHere('secret', c);

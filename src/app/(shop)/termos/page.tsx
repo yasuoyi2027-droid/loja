@@ -1,12 +1,12 @@
 import Link from 'next/link';
 import { LegalPage, Sec } from '@/components/LegalPage';
-import { DB } from '@/lib/db';
+import { getConfig } from '@/lib/page-data';
 import { fmtCnpj } from '@/lib/validators';
 
 export const metadata = { title: 'Termos de uso' };
 
-export default function Termos() {
-  const { store, carrier } = DB.config.get();
+export default async function Termos() {
+  const { store, carrier } = await getConfig();
   return (
     <LegalPage title="Termos de uso e compra" updated="15/12/2026">
       <Sec t="Quem vende">

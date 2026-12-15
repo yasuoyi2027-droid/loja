@@ -1,6 +1,6 @@
-// Acesso aos dados da loja (SQLite — ver sqlite.ts).
+// Acesso aos dados da loja (SQL em sqlite.ts).
 import crypto from 'node:crypto';
-import { kvGet, kvSet, sql } from './sqlite';
+import { db, kvGet, kvSet, tx } from './sqlite';
 import { DEFAULT_CATALOG, type Catalog } from '@/data/products';
 import { rnCheckDigit, type TrackingEvent, type OrderStatus } from './tracking';
 
@@ -78,6 +78,8 @@ export type Config = {
     cnpj?: string;
     address?: string;
     phone?: string; // DDD + número, só dígitos. Vazio = usa o contato da loja
+    domain?: string; // domínio próprio do site da transportadora, sem https nem www
+    domainOn?: boolean; // já conferido: os links passam a usar o domínio
     inboundKeyHash?: string; // chave que o seu sistema usa para falar com a loja (só o hash é guardado)
     inboundKeyHint?: string;
   };
@@ -145,7 +147,7 @@ export const DEFAULT_CONFIG: Config = {
     notifyEmail: '',
     templates: { received: true, reminder: true, paid: true, shipped: true, delivered: true, newSale: true },
   },
-  carrier: { name: 'Transportadora RN', baseUrl: '', apiKey: '', totalDays: 45, cnpj: '00021607000158', address: 'Rua Padre Taddei, 10 - Pari, São Paulo - SP, 03028-020', phone: '11972182122', inboundKeyHash: '', inboundKeyHint: '' },
+  carrier: { name: 'Transportadora RN', baseUrl: '', apiKey: '', totalDays: 45, cnpj: '00021607000158', address: 'Rua Padre Taddei, 10 - Pari, São Paulo - SP, 03028-020', phone: '11972182122', domain: '', domainOn: false, inboundKeyHash: '', inboundKeyHint: '' },
   store: {
     name: 'AchadinhoShow',
     supportEmail: 'suporte@achadinhoshow.com.br',
@@ -166,81 +168,84 @@ export class StockError extends Error {
   constructor(public variant: string, public left: number) { super('stock'); }
 }
 
-const parse = (r: unknown) => JSON.parse((r as { doc: string }).doc) as Order;
-
-function saveOrder(o: Order) {
-  sql().prepare('UPDATE orders SET tracking = ?, status = ?, doc = ? WHERE id = ?').run(o.trackingCode || null, o.status, JSON.stringify(o), o.id);
-}
+type Row = { doc: string };
+const parse = (r: Row) => JSON.parse(r.doc) as Order;
 
 /** Soma (ou subtrai) unidades do estoque. Chamar dentro de uma transação. */
-function moveStock(items: Order['items'], sign: 1 | -1, strict: boolean) {
-  const c = DB.catalog.get();
+async function moveStock(items: Order['items'], sign: 1 | -1, strict: boolean) {
+  const c = await DB.catalog.get();
   for (const i of items) {
     const v = c.variants.find((x) => x.sku === i.sku);
     if (!v) continue;
     if (strict && sign < 0 && v.stock < i.qty) throw new StockError(v.name, v.stock);
     v.stock = Math.max(0, v.stock + sign * i.qty);
   }
-  kvSet('catalog', c);
+  await kvSet('catalog', c);
 }
 
 export const DB = {
   orders: {
-    list: () => sql().prepare('SELECT doc FROM orders ORDER BY created_at DESC').all().map(parse),
-    byStatus: (status: OrderStatus) => sql().prepare('SELECT doc FROM orders WHERE status = ? ORDER BY created_at DESC').all(status).map(parse),
-    get: (id: string) => { const r = sql().prepare('SELECT doc FROM orders WHERE id = ?').get(id); return r ? parse(r) : undefined; },
-    byTracking: (code: string) => { const r = sql().prepare('SELECT doc FROM orders WHERE tracking = ?').get(code); return r ? parse(r) : undefined; },
+    list: async () => (await db.all<Row>('SELECT doc FROM orders ORDER BY created_at DESC')).map(parse),
+    byStatus: async (status: OrderStatus) => (await db.all<Row>('SELECT doc FROM orders WHERE status = ? ORDER BY created_at DESC', status)).map(parse),
+    get: async (id: string): Promise<Order | undefined> => { const r = await db.get<Row>('SELECT doc FROM orders WHERE id = ?', id); return r ? parse(r) : undefined; },
+    byTracking: async (code: string): Promise<Order | undefined> => { const r = await db.get<Row>('SELECT doc FROM orders WHERE tracking = ?', code); return r ? parse(r) : undefined; },
     /** Grava o pedido e tira as unidades do estoque na mesma transação. Lança StockError se faltar. */
     place: (o: Order) =>
-      sql().transaction(() => {
-        moveStock(o.items, -1, true);
+      tx(async () => {
+        await moveStock(o.items, -1, true);
         const saved = { ...o, stockHeld: true };
-        sql().prepare('INSERT INTO orders (id, tracking, created_at, status, doc) VALUES (?, ?, ?, ?, ?)').run(o.id, o.trackingCode || null, o.createdAt, o.status, JSON.stringify(saved));
+        await db.run('INSERT INTO orders (id, tracking, created_at, status, doc) VALUES (?, ?, ?, ?, ?)', o.id, o.trackingCode || null, o.createdAt, o.status, JSON.stringify(saved));
         return saved;
-      }).immediate(),
-    /** Atualiza o pedido. Cancelar devolve as unidades ao estoque; reativar tira de novo. */
-    update: (id: string, patch: Partial<Order>): Order | null =>
-      sql().transaction(() => {
-        const cur = DB.orders.get(id);
+      }),
+    /**
+     * Lê o pedido e aplica a mudança na mesma transação: `fn` recebe o pedido como está agora e devolve o que muda, ou null para não mexer.
+     * Use quando a mudança depende do valor atual. Cancelar devolve as unidades ao estoque; reativar tira de novo.
+     */
+    change: (id: string, fn: (cur: Order) => Partial<Order> | null): Promise<{ order: Order; changed: boolean } | null> =>
+      tx(async () => {
+        const cur = await DB.orders.get(id);
         if (!cur) return null;
+        const patch = fn(cur);
+        if (!patch) return { order: cur, changed: false };
         const next: Order = { ...cur, ...patch };
-        if (next.status === 'canceled' && cur.status !== 'canceled' && cur.stockHeld) { moveStock(cur.items, 1, false); next.stockHeld = false; }
-        if (next.status !== 'canceled' && cur.status === 'canceled' && cur.stockHeld === false) { moveStock(cur.items, -1, false); next.stockHeld = true; }
-        saveOrder(next);
-        return next;
-      }).immediate(),
+        if (next.status === 'canceled' && cur.status !== 'canceled' && cur.stockHeld) { await moveStock(cur.items, 1, false); next.stockHeld = false; }
+        if (next.status !== 'canceled' && cur.status === 'canceled' && cur.stockHeld === false) { await moveStock(cur.items, -1, false); next.stockHeld = true; }
+        await db.run('UPDATE orders SET tracking = ?, status = ?, doc = ? WHERE id = ?', next.trackingCode || null, next.status, JSON.stringify(next), next.id);
+        return { order: next, changed: true };
+      }),
+    update: async (id: string, patch: Partial<Order>): Promise<Order | null> => (await DB.orders.change(id, () => patch))?.order ?? null,
   },
   catalog: {
-    get: (): Catalog => {
-      const c = kvGet<Partial<Catalog>>('catalog') ?? {};
+    get: async (): Promise<Catalog> => {
+      const c = (await kvGet<Partial<Catalog>>('catalog')) ?? {};
       const D = DEFAULT_CATALOG;
       return structuredClone({ ...D, ...c, slug: D.slug, freight: { ...D.freight, ...c.freight, regions: { ...D.freight.regions, ...(c.freight?.regions ?? {}) } } });
     },
     /** Salva a edição do painel sem perder vendas feitas enquanto a tela estava aberta: estoque entra como diferença. */
     save: (next: Catalog, stockSeen: Record<string, number>) =>
-      sql().transaction(() => {
-        const cur = DB.catalog.get();
+      tx(async () => {
+        const cur = await DB.catalog.get();
         const variants = next.variants.map((v) => {
           const now = cur.variants.find((x) => x.sku === v.sku);
           const seen = stockSeen[v.sku];
           return now && typeof seen === 'number' ? { ...v, stock: Math.max(0, now.stock + (v.stock - seen)) } : v;
         });
         const saved = { ...next, variants };
-        kvSet('catalog', saved);
+        await kvSet('catalog', saved);
         return saved;
-      }).immediate(),
+      }),
   },
   reviews: {
-    get: (): ReviewData => {
-      const r = kvGet<Partial<ReviewData>>('reviews') ?? {};
-      return { ...DEFAULT_REVIEWS, ...r, items: Array.isArray(r.items) ? r.items : DEFAULT_REVIEWS.items };
+    get: async (): Promise<ReviewData> => {
+      const r = (await kvGet<Partial<ReviewData>>('reviews')) ?? {};
+      return structuredClone({ ...DEFAULT_REVIEWS, ...r, items: Array.isArray(r.items) ? r.items : DEFAULT_REVIEWS.items });
     },
-    set: (r: ReviewData) => { kvSet('reviews', r); return r; },
+    set: (r: ReviewData) => kvSet('reviews', r),
   },
   config: {
     // mescla com os padrões para que chaves novas nunca fiquem indefinidas em configs antigas
-    get: (): Config => {
-      const c = kvGet<Partial<Config>>('config') ?? {};
+    get: async (): Promise<Config> => {
+      const c = (await kvGet<Partial<Config>>('config')) ?? {};
       const D = DEFAULT_CONFIG;
       return {
         pixel: { ...D.pixel, ...c.pixel, events: { ...D.pixel.events, ...(c.pixel?.events ?? {}) } },
@@ -251,8 +256,8 @@ export const DB = {
       };
     },
     patch: (patch: { [K in keyof Config]?: Partial<Config[K]> }) =>
-      sql().transaction(() => {
-        const curr = DB.config.get();
+      tx(async () => {
+        const curr = await DB.config.get();
         const next: Config = {
           pixel: { ...curr.pixel, ...patch.pixel, events: { ...curr.pixel.events, ...(patch.pixel?.events ?? {}) } },
           gateway: { ...curr.gateway, ...patch.gateway },
@@ -260,9 +265,9 @@ export const DB = {
           carrier: { ...curr.carrier, ...patch.carrier },
           store: { ...curr.store, ...patch.store },
         };
-        kvSet('config', next);
+        await kvSet('config', next);
         return next;
-      }).immediate(),
+      }),
   },
 };
 
@@ -274,11 +279,11 @@ export function makeOrderId() {
 }
 
 /** Código de rastreio da transportadora, gerado junto com o pedido. Único entre os pedidos existentes. */
-export function makeTrackingCode() {
+export async function makeTrackingCode() {
   for (;;) {
     const nine = String(crypto.randomInt(0, 1_000_000_000)).padStart(9, '0');
     const code = `RN${nine}${rnCheckDigit(nine)}`;
-    if (!DB.orders.byTracking(code)) return code;
+    if (!(await DB.orders.byTracking(code))) return code;
   }
 }
 

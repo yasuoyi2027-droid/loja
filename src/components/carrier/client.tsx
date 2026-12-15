@@ -19,7 +19,9 @@ export function TrackSearch({ initial = '', size = 'lg', autoFocus = false }: { 
     // código curto demais nem vai ao servidor; dígito errado o servidor confere (e explica na página)
     if (looksLikeRnCode(c) && c.length < 12) return setError(`O código tem 12 caracteres (RN + 10 números). Você digitou ${c.length}.`);
     setError('');
-    start(() => router.push(`/transportadora/rastreio/${encodeURIComponent(c)}`));
+    // no domínio próprio o site fica na raiz
+    const base = window.location.pathname.startsWith('/transportadora') ? '/transportadora' : '';
+    start(() => router.push(`${base}/rastreio/${encodeURIComponent(c)}`));
   }
 
   return (

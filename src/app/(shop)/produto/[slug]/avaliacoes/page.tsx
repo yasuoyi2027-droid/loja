@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { TopBar } from '@/components/TopBar';
 import { ReviewList } from '@/components/ReviewList';
-import { DB } from '@/lib/db';
+import { getCatalog, getReviews } from '@/lib/page-data';
 import { fmtCount, fmtRating } from '@/lib/format';
 
 export const dynamic = 'force-dynamic';
@@ -10,9 +10,9 @@ export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Avaliações do produto' };
 
 export default async function AvaliacoesPage({ params }: { params: Promise<{ slug: string }> }) {
-  const PRODUCT = DB.catalog.get();
+  const PRODUCT = await getCatalog();
   if ((await params).slug !== PRODUCT.slug) notFound();
-  const reviews = DB.reviews.get();
+  const reviews = await getReviews();
   const full = Math.round(reviews.rating);
 
   return (

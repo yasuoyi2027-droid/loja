@@ -1,7 +1,7 @@
 'use client';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState, Suspense } from 'react';
-import Link from 'next/link';
+import { ShopLink as Link } from '@/components/ShopLink';
 import { TopBar } from '@/components/TopBar';
 import { brl } from '@/lib/pricing';
 import { trackPurchase } from '@/lib/pixel';

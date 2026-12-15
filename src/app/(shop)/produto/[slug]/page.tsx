@@ -1,11 +1,10 @@
-import Link from 'next/link';
+import { ShopLink as Link } from '@/components/ShopLink';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { activeVariants, modelsOf } from '@/data/products';
 import { freightFor } from '@/lib/pricing';
-import { publicOrigin } from '@/lib/origin';
 import { ShopFooter } from '@/components/ShopFooter';
-import { DB } from '@/lib/db';
+import { getConfig, getCatalog, getReviews } from '@/lib/page-data';
 import { brl, fmtCount, fmtRating, fmtDate } from '@/lib/format';
 import { TopBar } from '@/components/TopBar';
 import { BottomBar } from '@/components/BottomBar';
@@ -21,19 +20,18 @@ export const dynamic = 'force-dynamic';
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ v?: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const p = DB.catalog.get();
+  const p = await getCatalog();
   if ((await params).slug !== p.slug) return {};
   const title = p.title.length > 70 ? p.title.slice(0, 67).trimEnd() + '…' : p.title;
   const description = `${brl(p.pricePix)} no Pix com cupom ou ${brl(p.priceOthers)} no cartão. Entrega em todo o Brasil com rastreio.`;
   return {
     title, description,
-    alternates: { canonical: `/produto/${p.slug}` },
     openGraph: { type: 'website', locale: 'pt_BR', title, description, url: `/produto/${p.slug}`, images: [{ url: '/og.jpg', width: 1200, height: 630 }] },
   };
 }
 
 export default async function ProductPage({ params, searchParams }: Props) {
-  const p = DB.catalog.get();
+  const p = await getCatalog();
   if ((await params).slug !== p.slug) notFound();
   const { v: wanted } = await searchParams;
   const variants = activeVariants(p);
@@ -45,9 +43,8 @@ export default async function ProductPage({ params, searchParams }: Props) {
   const fFull = f.full + minExtra;
   const fFinal = Math.max(0, fFull - Math.min(fFull, f.coupon || 0));
   const inStock = variants.some((v) => v.stock > 0);
-  const base = await publicOrigin();
-  const cfg = DB.config.get();
-  const reviews = DB.reviews.get();
+  const cfg = await getConfig();
+  const reviews = await getReviews();
   const chosen = variants.find((v) => v.sku === wanted);
   const images = chosen ? [chosen.image, ...p.images] : p.images;
   const off = Math.round((1 - p.pricePix / p.priceFrom) * 100);
@@ -61,16 +58,6 @@ export default async function ProductPage({ params, searchParams }: Props) {
       <TopBar />
       <main className="safe-bottom bg-white">
         <ViewContentTrack />
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{
-            __html: JSON.stringify({
-              '@context': 'https://schema.org', '@type': 'Product', name: p.title, description: p.description.slice(0, 500), sku: p.slug,
-              image: p.images.map((i) => (i.startsWith('http') ? i : base + i)), brand: { '@type': 'Brand', name: cfg.store.name },
-              offers: { '@type': 'Offer', url: `${base}/produto/${p.slug}`, priceCurrency: 'BRL', price: cardOn ? p.priceOthers : p.pricePix, availability: `https://schema.org/${inStock ? 'InStock' : 'OutOfStock'}` },
-            }).replace(/</g, '\\u003c'),
-          }}
-        />
         <SkuPreset sku={chosen?.sku} />
 
         <Gallery images={images} alt={p.title} />

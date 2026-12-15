@@ -1,6 +1,9 @@
 const DEV = process.env.NODE_ENV !== 'production';
 
 const common = [
+  // fora do Google e dos outros buscadores, na loja e na transportadora. Não criar robots.txt bloqueando tudo:
+  // sem poder abrir a página, o buscador não lê este aviso e ainda pode listar o endereço.
+  { key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive, nosnippet, noimageindex' },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'X-Frame-Options', value: 'DENY' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
@@ -34,7 +37,7 @@ const nextConfig = {
   async headers() {
     return [
       { source: '/:path*', headers: common },
-      { source: '/admin/:path*', headers: [{ key: 'Content-Security-Policy', value: adminCsp }, { key: 'Cache-Control', value: 'no-store' }, { key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
+      { source: '/admin/:path*', headers: [{ key: 'Content-Security-Policy', value: adminCsp }, { key: 'Cache-Control', value: 'no-store' }] },
       { source: '/api/:path*', headers: [{ key: 'Cache-Control', value: 'no-store' }] },
     ];
   },

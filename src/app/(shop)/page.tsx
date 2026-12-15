@@ -1,11 +1,11 @@
 import { HomeClient } from '@/components/HomeClient';
 import { ShopFooter } from '@/components/ShopFooter';
-import { DB } from '@/lib/db';
+import { getReviews } from '@/lib/page-data';
 
 export const dynamic = 'force-dynamic';
 
-export default function HomePage() {
-  const reviews = DB.reviews.get();
+export default async function HomePage() {
+  const reviews = await getReviews();
   const r = reviews.items[0];
   return (
     <HomeClient

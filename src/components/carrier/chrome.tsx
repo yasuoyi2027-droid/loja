@@ -1,5 +1,8 @@
 import Link from 'next/link';
+import { CarrierLink } from './link';
+import { carrierNav } from '@/lib/carrier-host';
 import { Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
+import { getConfig } from '@/lib/page-data';
 import { carrierContacts } from '@/lib/site';
 import { fmtCnpj, fmtPhone } from '@/lib/validators';
 import { CarrierLogo } from './brand';
@@ -19,17 +22,18 @@ export function CarrierHeader({ name }: { name: string }) {
         <CarrierLogo name={name} compact />
         <nav className="hidden md:flex items-center gap-1 ml-auto" aria-label="Seções">
           {NAV.slice(1).map((n) => (
-            <Link key={n.href} href={n.href} className="px-3 h-9 flex items-center rounded-lg text-[14px] font-medium text-slate-600 hover:text-rn-navy hover:bg-slate-100">{n.label}</Link>
+            <CarrierLink key={n.href} href={n.href} className="px-3 h-9 flex items-center rounded-lg text-[14px] font-medium text-slate-600 hover:text-rn-navy hover:bg-slate-100">{n.label}</CarrierLink>
           ))}
         </nav>
-        <Link href="/transportadora#rastrear" className="ml-auto md:ml-2 shrink-0 h-9 px-4 rounded-lg bg-rn-navy hover:bg-rn-deep text-white text-[13.5px] font-semibold flex items-center">Rastrear</Link>
+        <CarrierLink href="/transportadora#rastrear" className="ml-auto md:ml-2 shrink-0 h-9 px-4 rounded-lg bg-rn-navy hover:bg-rn-deep text-white text-[13.5px] font-semibold flex items-center">Rastrear</CarrierLink>
       </div>
     </header>
   );
 }
 
-export function CarrierFooter({ name, store, cnpj, address }: { name: string; store: string; cnpj?: string; address?: string }) {
-  const { wa, phone, email } = carrierContacts();
+export async function CarrierFooter({ name, store, cnpj, address }: { name: string; store: string; cnpj?: string; address?: string }) {
+  const { wa, phone, email } = carrierContacts(await getConfig());
+  const { storeUrl } = await carrierNav();
   return (
     <footer className="bg-rn-navy text-white mt-auto">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 grid grid-cols-1 md:grid-cols-[1.4fr_1fr_1fr] gap-8">
@@ -42,7 +46,7 @@ export function CarrierFooter({ name, store, cnpj, address }: { name: string; st
         <div>
           <div className="text-[12px] font-semibold uppercase tracking-[0.12em] text-white/50">Navegação</div>
           <ul className="mt-3 space-y-2 text-[14px]">
-            {NAV.map((n) => <li key={n.href}><Link href={n.href} className="text-white/80 hover:text-white">{n.label}</Link></li>)}
+            {NAV.map((n) => <li key={n.href}><CarrierLink href={n.href} className="text-white/80 hover:text-white">{n.label}</CarrierLink></li>)}
           </ul>
         </div>
         <div>
@@ -52,7 +56,7 @@ export function CarrierFooter({ name, store, cnpj, address }: { name: string; st
             {wa && <li><a href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-white/80 hover:text-white"><MessageCircle className="w-4 h-4" /> WhatsApp</a></li>}
             {email && <li><a href={`mailto:${email}`} className="inline-flex items-center gap-2 text-white/80 hover:text-white break-all"><Mail className="w-4 h-4 shrink-0" /> {email}</a></li>}
             {address && <li className="flex items-start gap-2 text-white/80 leading-snug"><MapPin className="w-4 h-4 shrink-0 mt-0.5" /> {address}</li>}
-            <li><Link href="/" className="text-white/80 hover:text-white">Voltar para a loja {store}</Link></li>
+            {storeUrl && <li><Link href={storeUrl} className="text-white/80 hover:text-white">Voltar para a loja {store}</Link></li>}
           </ul>
         </div>
       </div>

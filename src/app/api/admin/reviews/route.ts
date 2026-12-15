@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import crypto from 'node:crypto';
 import { isAdmin } from '@/lib/auth';
 import { DB, type Review } from '@/lib/db';
+import { tx } from '@/lib/sqlite';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,14 +11,18 @@ const str = (v: unknown, max: number) => String(v ?? '').replace(/[\u0000-\u001f
 
 export async function GET() {
   if (!(await isAdmin())) return NextResponse.json({ ok: false, error: 'não autorizado' }, { status: 401 });
-  return NextResponse.json({ ok: true, reviews: DB.reviews.get() });
+  return NextResponse.json({ ok: true, reviews: await DB.reviews.get() });
 }
 
 export async function POST(req: Request) {
   if (!(await isAdmin())) return NextResponse.json({ ok: false, error: 'não autorizado' }, { status: 401 });
   const body = await req.json().catch(() => null);
   if (!body || typeof body !== 'object') return bad('Requisição inválida.');
-  const data = DB.reviews.get();
+  return tx(() => save(body)); // ler e gravar juntos: duas abas abertas não apagam a edição uma da outra
+}
+
+async function save(body: any) {
+  const data = await DB.reviews.get();
 
   if (body.summary) {
     const rating = Number(String(body.summary.rating).replace(',', '.'));
@@ -56,6 +61,6 @@ export async function POST(req: Request) {
     return bad('Nada para salvar.');
   }
 
-  DB.reviews.set(data);
+  await DB.reviews.set(data);
   return NextResponse.json({ ok: true, reviews: data });
 }

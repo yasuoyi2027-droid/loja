@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { hasOwnPassword, isAdmin, securityStatus } from '@/lib/auth';
+import { isAdmin, securityStatus } from '@/lib/auth';
 import { contacts, siteUrl } from '@/lib/site';
 import { DB } from '@/lib/db';
 import { ironpayReady } from '@/lib/ironpay';
@@ -10,8 +10,9 @@ export const dynamic = 'force-dynamic';
 export default async function AdminDashboard() {
   // a trava do layout não basta: o Next pode renderizar só a página, sem passar pelo layout
   if (!(await isAdmin())) redirect('/admin/login');
-  const cfg = DB.config.get();
-  const orders: DashOrder[] = DB.orders.list().map((o) => ({
+  const cfg = await DB.config.get();
+  const security = await securityStatus();
+  const orders: DashOrder[] = (await DB.orders.list()).map((o) => ({
     id: o.id,
     name: o.customer.name || 'Cliente',
     createdAt: o.createdAt,
@@ -24,8 +25,8 @@ export default async function AdminDashboard() {
   }));
 
   const checklist: CheckItem[] = [
-    { ok: hasOwnPassword(), label: 'Senha própria do painel', todo: 'Troque a senha padrão por uma só sua.', href: '/admin/seguranca' },
-    { ok: securityStatus().totp, label: 'Aplicativo autenticador', todo: 'Peça um código do celular além da senha para entrar.', href: '/admin/seguranca' },
+    { ok: security.ownPassword, label: 'Senha própria do painel', todo: 'Troque a senha padrão por uma só sua.', href: '/admin/seguranca' },
+    { ok: security.totp, label: 'Aplicativo autenticador', todo: 'Peça um código do celular além da senha para entrar.', href: '/admin/seguranca' },
     { ok: !!(cfg.store.companyName && cfg.store.cnpj && cfg.store.companyAddress), label: 'Dados da empresa', todo: 'Razão social, CNPJ e endereço são obrigatórios no rodapé da loja.', href: '/admin/loja' },
     ...(cfg.gateway.provider === 'ironpay'
       ? [{ ok: ironpayReady(cfg), label: 'Cobrança pela IronPay', todo: cfg.gateway.secretKey ? 'Falta o código do produto e o da oferta.' : 'Informe o token, o produto e a oferta.', href: '/admin/gateway' }]

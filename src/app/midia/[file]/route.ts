@@ -1,12 +1,9 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { DATA_DIR } from '@/lib/sqlite';
+import { readMedia } from '@/lib/media';
 
-/** Fotos enviadas pelo painel. */
+/** Fotos enviadas pelo painel. O nome vem do conteúdo, então o arquivo nunca muda e pode ficar guardado na borda (s-maxage). */
 export async function GET(_: Request, { params }: { params: Promise<{ file: string }> }) {
   const { file } = await params;
-  if (!/^[a-f0-9]{32}\.webp$/.test(file)) return new Response('Não encontrado', { status: 404 });
-  const p = path.join(DATA_DIR, 'midia', file);
-  if (!fs.existsSync(p)) return new Response('Não encontrado', { status: 404 });
-  return new Response(new Uint8Array(fs.readFileSync(p)), { headers: { 'Content-Type': 'image/webp', 'Cache-Control': 'public, max-age=31536000, immutable' } });
+  const data = /^[a-f0-9]{32}\.webp$/.test(file) ? await readMedia(file) : null;
+  if (!data) return new Response('Não encontrado', { status: 404 });
+  return new Response(data, { headers: { 'Content-Type': 'image/webp', 'Cache-Control': 'public, max-age=31536000, s-maxage=31536000, immutable' } });
 }

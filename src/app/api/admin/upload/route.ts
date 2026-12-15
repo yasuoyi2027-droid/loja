@@ -1,10 +1,8 @@
 import { NextResponse } from 'next/server';
 import crypto from 'node:crypto';
-import fs from 'node:fs';
-import path from 'node:path';
 import sharp from 'sharp';
 import { isAdmin } from '@/lib/auth';
-import { DATA_DIR } from '@/lib/sqlite';
+import { saveMedia } from '@/lib/media';
 
 const MAX = 12 * 1024 * 1024;
 
@@ -21,11 +19,10 @@ export async function POST(req: Request) {
     if (!['jpeg', 'png', 'webp'].includes(meta.format || '')) throw new Error('formato');
     const out = await sharp(input, { limitInputPixels: 60_000_000 }).rotate().resize(1600, 1600, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 82 }).toBuffer();
     const name = crypto.createHash('sha256').update(out).digest('hex').slice(0, 32) + '.webp';
-    const dir = path.join(DATA_DIR, 'midia');
-    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-    fs.writeFileSync(path.join(dir, name), out);
+    await saveMedia(name, out);
     return NextResponse.json({ ok: true, url: `/midia/${name}` });
-  } catch {
+  } catch (e) {
+    console.error('[foto]', e);
     return NextResponse.json({ ok: false, error: 'Não foi possível ler a foto. Use JPG, PNG ou WebP.' }, { status: 400 });
   }
 }

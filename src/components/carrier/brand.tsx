@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { CarrierLink as Link } from './link';
 
 /** "Transportadora RN" → sigla "RN". Serve para qualquer nome salvo no admin. */
 export function carrierMark(name: string) {

@@ -9,7 +9,7 @@ const cleanCode = (v: unknown) => String(v ?? '').trim().toUpperCase().replace(/
 
 export async function GET() {
   if (!(await isAdmin())) return bad('não autorizado', 401);
-  return NextResponse.json({ ok: true, orders: DB.orders.list() });
+  return NextResponse.json({ ok: true, orders: await DB.orders.list() });
 }
 
 export async function POST(req: Request) {
@@ -23,25 +23,25 @@ export async function POST(req: Request) {
     for (const row of body.bulkTracking.slice(0, 500)) {
       const code = cleanCode(row?.trackingCode);
       if (!row?.id || !code) continue;
-      const other = DB.orders.byTracking(code);
+      const other = await DB.orders.byTracking(code);
       if (other && other.id !== row.id) continue; // código já usado em outro pedido
-      if (DB.orders.update(String(row.id), { trackingCode: code })) saved++;
+      if (await DB.orders.update(String(row.id), { trackingCode: code })) saved++;
     }
-    return NextResponse.json({ ok: true, saved, orders: DB.orders.list() });
+    return NextResponse.json({ ok: true, saved, orders: await DB.orders.list() });
   }
 
   const id = String(body.id ?? '');
-  const order = DB.orders.get(id);
+  const order = await DB.orders.get(id);
   if (!order) return bad('Pedido não encontrado.', 404);
 
   // 2) código de rastreio
   if (body.trackingCode !== undefined) {
     const code = cleanCode(body.trackingCode);
     if (code) {
-      const other = DB.orders.byTracking(code);
+      const other = await DB.orders.byTracking(code);
       if (other && other.id !== id) return bad(`Este código já está no pedido ${other.id}.`);
     }
-    DB.orders.update(id, { trackingCode: code || undefined });
+    await DB.orders.update(id, { trackingCode: code || undefined });
   }
 
   // 3) movimentação manual
@@ -51,14 +51,11 @@ export async function POST(req: Request) {
     const date = body.addEvent.date ? new Date(body.addEvent.date) : new Date();
     if (isNaN(date.getTime())) return bad('Data inválida.');
     if (date.getTime() > Date.now() + 60_000) return bad('A data da movimentação não pode estar no futuro.');
-    const fresh = DB.orders.get(id)!;
-    DB.orders.update(id, {
-      events: addEvent(fresh, { date: date.toISOString(), status, location: String(body.addEvent.location ?? '').trim().slice(0, 80) || undefined, source: 'manual' }),
-    });
+    const ev = { date: date.toISOString(), status, location: String(body.addEvent.location ?? '').trim().slice(0, 80) || undefined, source: 'manual' as const };
+    await DB.orders.change(id, (o) => ({ events: addEvent(o, ev) }));
   }
   if (body.removeEvent) {
-    const fresh = DB.orders.get(id)!;
-    DB.orders.update(id, { events: (fresh.events ?? []).filter((e) => e.id !== body.removeEvent) });
+    await DB.orders.change(id, (o) => ({ events: (o.events ?? []).filter((e) => e.id !== body.removeEvent) }));
   }
 
   // 4) status (dispara e-mail e registra a movimentação com a hora real)
@@ -70,5 +67,5 @@ export async function POST(req: Request) {
     email = res.email;
   }
 
-  return NextResponse.json({ ok: true, order: DB.orders.get(id), email });
+  return NextResponse.json({ ok: true, order: await DB.orders.get(id), email });
 }

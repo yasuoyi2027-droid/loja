@@ -1,7 +1,7 @@
 import {
   BadgeCheck, Boxes, CalendarClock, ChevronDown, ClipboardList, Mail, MapPin, MapPinned, MessageCircle, PackageCheck, PackageSearch, Phone, Route, Truck,
 } from 'lucide-react';
-import { DB } from '@/lib/db';
+import { getConfig } from '@/lib/page-data';
 import { TRACKING_STAGES } from '@/lib/tracking';
 import { TrackSearch } from '@/components/carrier/client';
 import { carrierContacts } from '@/lib/site';
@@ -9,8 +9,8 @@ import { fmtPhone } from '@/lib/validators';
 
 export const dynamic = 'force-dynamic';
 
-export default function CarrierHome() {
-  const cfg = DB.config.get();
+export default async function CarrierHome() {
+  const cfg = await getConfig();
   const { name, totalDays: days } = cfg.carrier;
   const store = cfg.store.name;
   const { wa, phone, email } = carrierContacts(cfg);

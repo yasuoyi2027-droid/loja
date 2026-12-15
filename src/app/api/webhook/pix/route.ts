@@ -7,13 +7,13 @@ import { blocked, clientIp, hit } from '@/lib/ratelimit';
 // Aviso de pagamento do gateway: POST { orderId: "AS...", paid: true } com o cabeçalho x-signature.
 export async function POST(req: Request) {
   // O segredo é OBRIGATÓRIO: sem ele qualquer pessoa poderia marcar um pedido como pago.
-  const secret = DB.config.get().gateway.webhookSecret;
+  const secret = (await DB.config.get()).gateway.webhookSecret;
   if (!secret) return NextResponse.json({ ok: false, error: 'webhook não configurado' }, { status: 503 });
   const key = 'wh:' + clientIp(req.headers);
-  if (blocked(key, 30)) return NextResponse.json({ ok: false, error: 'muitas tentativas' }, { status: 429 });
+  if (await blocked(key, 30)) return NextResponse.json({ ok: false, error: 'muitas tentativas' }, { status: 429 });
   const digest = (v: string) => crypto.createHash('sha256').update(v).digest();
   if (!crypto.timingSafeEqual(digest(req.headers.get('x-signature') || ''), digest(secret))) {
-    hit(key, 10 * 60_000);
+    await hit(key, 10 * 60_000);
     return NextResponse.json({ ok: false, error: 'assinatura inválida' }, { status: 401 });
   }
   const body = await req.json().catch(() => null);

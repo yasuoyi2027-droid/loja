@@ -17,13 +17,13 @@ export class IronPayError extends Error {
 }
 
 /** Pronta para cobrar: token, oferta e produto preenchidos no painel. */
-export const ironpayReady = (cfg: Config = DB.config.get()) =>
+export const ironpayReady = (cfg: Config) =>
   cfg.gateway.provider === 'ironpay' && !!cfg.gateway.secretKey && !!cfg.gateway.offerHash && !!cfg.gateway.productHash;
 
 async function call(method: 'GET' | 'POST', path: string, body?: unknown, timeout = 20_000): Promise<any> {
   // o token vai no endereço (exigência da API): este endereço nunca pode ir para log nem para mensagem de erro
   const url = new URL(BASE + path);
-  url.searchParams.set('api_token', DB.config.get().gateway.secretKey || '');
+  url.searchParams.set('api_token', (await DB.config.get()).gateway.secretKey || '');
   let res: Response;
   let json: any = null;
   try {
@@ -73,7 +73,7 @@ export const cents = (n: number) => Math.round(n * 100);
 
 /** Cria a cobrança. Os dados do cartão só passam por aqui: não são gravados nem registrados em log. */
 export async function createTx(o: Order, postbackUrl: string, card?: Card): Promise<Tx> {
-  const g = DB.config.get().gateway;
+  const g = (await DB.config.get()).gateway;
   const a = o.address;
   const amount = cents(o.total);
   return readTx(await call('POST', '/transactions', {

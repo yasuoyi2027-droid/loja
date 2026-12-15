@@ -19,8 +19,7 @@ const image = (v: unknown) => {
   return s;
 };
 
-function clean(b: any): Catalog {
-  const cur = DB.catalog.get();
+function clean(b: any, cur: Catalog): Catalog {
   const title = line(b.title, 200);
   if (title.length < 5) throw new Invalid('Informe o título do produto.');
   const priceFrom = money(b.priceFrom, 'Preço “de”', 0.01);
@@ -67,7 +66,7 @@ function clean(b: any): Catalog {
 
 export async function GET() {
   if (!(await isAdmin())) return bad('não autorizado', 401);
-  return NextResponse.json({ ok: true, catalog: DB.catalog.get() });
+  return NextResponse.json({ ok: true, catalog: await DB.catalog.get() });
 }
 
 export async function POST(req: Request) {
@@ -75,9 +74,9 @@ export async function POST(req: Request) {
   const b = await req.json().catch(() => null);
   if (!b?.catalog) return bad('requisição inválida');
   try {
-    const next = clean(b.catalog);
-    const prev = DB.catalog.get();
-    const saved = DB.catalog.save(next, b.stockSeen && typeof b.stockSeen === 'object' ? b.stockSeen : {});
+    const prev = await DB.catalog.get();
+    const next = clean(b.catalog, prev);
+    const saved = await DB.catalog.save(next, b.stockSeen && typeof b.stockSeen === 'object' ? b.stockSeen : {});
     const diff = (['priceFrom', 'pricePix', 'priceOthers'] as const).filter((k) => prev[k] !== saved[k]).map((k) => `${{ priceFrom: 'de', pricePix: 'Pix', priceOthers: 'cartão' }[k]} ${prev[k]} → ${saved[k]}`);
     await auditHere('catalog', diff.join(', '));
     return NextResponse.json({ ok: true, catalog: saved });

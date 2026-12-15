@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Building2, CalendarClock, Code2, ExternalLink, FlaskConical, Globe, KeyRound, MapPin, PackagePlus, Phone, PlugZap, Trash2, Truck, Type } from 'lucide-react';
 import { api, Btn, Card, CopyBtn, Field, Loading, Notice, PageHeader, Pill, SaveBar, cx, inputCls, useConfig, useToast } from '@/components/admin/ui';
+import { cleanDomain, validDomain } from '@/lib/carrier-url';
 import { fmtCnpj, fmtPhone, onlyDigits, validCnpj } from '@/lib/validators';
 
 export default function TransportadoraAdmin() {
@@ -45,6 +46,8 @@ export default function TransportadoraAdmin() {
           e é a chave de consulta no site da transportadora e na sua API. O formato é próprio, diferente do dos Correios, para o cliente não consultar no lugar errado.
         </Notice>
       </div>
+
+      <div className="mb-4"><DomainCard c={c} dirty={dirty} onChange={(v) => patch('carrier', { domain: v })} onChecked={reload} toast={toast.show} /></div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
         <Card title="Dados da transportadora" desc="Nome e prazo aparecem também no checkout e nos e-mails; CNPJ, endereço e telefone, no site da transportadora." icon={Truck}>
@@ -106,6 +109,43 @@ Authorization: Bearer SUA_CHAVE
       <SaveBar dirty={dirty} saving={saving} onSave={onSave} onDiscard={reload} />
       {toast.node}
     </div>
+  );
+}
+
+/** Domínio comprado só para o site da transportadora. */
+function DomainCard({ c, dirty, onChange, onChecked, toast }: { c: any; dirty: boolean; onChange: (v: string) => void; onChecked: () => void; toast: (m: string, t?: 'ok' | 'error') => void }) {
+  const [busy, setBusy] = useState(false);
+  const domain = cleanDomain(c.domain);
+  const on = !!domain && !!c.domainOn && !dirty;
+  async function check() {
+    if (dirty) return toast('Salve o domínio antes de conferir.', 'error');
+    setBusy(true);
+    const j = await api('/api/admin/carrier-domain', {});
+    setBusy(false);
+    toast(j.ok ? 'Domínio funcionando. Os links de rastreio já usam ele.' : j.error || 'Não foi possível conferir.', j.ok ? 'ok' : 'error');
+    onChecked();
+  }
+  return (
+    <Card title="Domínio da transportadora" desc="O site de rastreio abre direto no domínio que você comprou para ela, separado da loja." icon={Globe}
+      action={<Pill tone={on ? 'ok' : domain ? 'warn' : 'off'}>{on ? 'Funcionando' : domain ? 'Falta conferir' : 'Sem domínio próprio'}</Pill>}>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div className="space-y-3 min-w-0">
+          <Field icon={Globe} label="Domínio" value={c.domain} onChange={onChange} placeholder="transportadorarn.com.br" mono
+            error={domain && domain.includes('.') && !validDomain(domain) ? 'Domínio inválido.' : undefined}
+            hint="Só o endereço, sem https. Em branco, o site continua em /transportadora, dentro da loja." />
+          <div className="flex flex-wrap gap-2">
+            <Btn variant="dark" icon={PlugZap} onClick={check} busy={busy} disabled={!domain}>Conferir domínio</Btn>
+            {on && <Btn variant="outline" icon={ExternalLink} href={`https://${domain}`} target="_blank">Abrir</Btn>}
+          </div>
+        </div>
+        <ol className="list-decimal pl-5 space-y-1.5 text-[13px] text-slate-600 leading-snug">
+          <li>Escreva o domínio aqui e salve.</li>
+          <li>Na Vercel, abra o projeto da loja, vá em <b>Settings → Domains</b> e adicione o mesmo domínio.</li>
+          <li>A Vercel mostra os registros de <b>DNS</b>. Copie os dois campos (tipo e valor) para o site onde você comprou o domínio.</li>
+          <li>Volte aqui e toque em <b>Conferir domínio</b>. Até dar certo, os links continuam usando o endereço da loja.</li>
+        </ol>
+      </div>
+    </Card>
   );
 }
 

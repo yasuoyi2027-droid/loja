@@ -22,8 +22,8 @@ export type TrackData = {
 export async function lookupTracking(raw: string): Promise<TrackData | null> {
   const code = normalizeCode(raw);
   if (!code) return null;
-  const cfg = DB.config.get();
-  const order = DB.orders.byTracking(code) || DB.orders.get(code);
+  const cfg = await DB.config.get();
+  const order = (await DB.orders.byTracking(code)) || (await DB.orders.get(code));
 
   let carrierEvents: TrackingEvent[] = [];
   let carrierStatus: string | null = null;

@@ -1,15 +1,17 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 import { isAdmin } from '@/lib/auth';
 import { DB } from '@/lib/db';
+import { runJobsIfDue } from '@/lib/jobs';
 import { isOpenReturn } from '@/lib/returns';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
 
 /** Contadores usados no menu e nas notificações do painel. */
 export async function GET() {
   if (!(await isAdmin())) return NextResponse.json({ ok: false, error: 'não autorizado' }, { status: 401 });
-  const orders = DB.orders.list();
-  const cfg = DB.config.get();
+  after(runJobsIfDue);
+  const [orders, cfg] = await Promise.all([DB.orders.list(), DB.config.get()]);
   const count = (s: string) => orders.filter((o) => o.status === s).length;
   return NextResponse.json({
     ok: true,

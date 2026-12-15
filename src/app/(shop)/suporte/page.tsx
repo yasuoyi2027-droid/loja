@@ -1,16 +1,16 @@
-import Link from 'next/link';
+import { ShopLink as Link } from '@/components/ShopLink';
 import { TopBar } from '@/components/TopBar';
 import { BottomNav } from '@/components/BottomNav';
 import { Faq } from '@/components/Faq';
 import { I } from '@/components/icons';
 import { ShopFooter } from '@/components/ShopFooter';
-import { DB } from '@/lib/db';
+import { getConfig } from '@/lib/page-data';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Suporte' };
 
-export default function SuportePage() {
-  const cfg = DB.config.get();
+export default async function SuportePage() {
+  const cfg = await getConfig();
   const days = cfg.carrier.totalDays;
   const wa = (cfg.store.supportWhatsapp || '').replace(/\D/g, '');
   const hasWa = wa.length >= 12 && !/^550+$/.test(wa); // número de exemplo não vira botão

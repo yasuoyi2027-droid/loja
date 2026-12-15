@@ -6,7 +6,7 @@ import { DB } from '@/lib/db';
 export async function POST(req: Request) {
   if (!(await isAdmin())) return NextResponse.json({ ok: false, error: 'não autorizado' }, { status: 401 });
   const { code } = await req.json().catch(() => ({}));
-  const cfg = DB.config.get().carrier;
+  const cfg = (await DB.config.get()).carrier;
   if (!cfg.baseUrl) return NextResponse.json({ ok: false, error: 'Salve a URL base da API antes de testar.' });
   let url: URL;
   try {

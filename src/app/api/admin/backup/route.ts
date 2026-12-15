@@ -9,7 +9,7 @@ const bad = (error: string, status = 400, extra = {}) => NextResponse.json({ ok:
 
 export async function GET() {
   if (!(await isAdmin())) return bad('não autorizado', 401);
-  return NextResponse.json({ ok: true, backups: listBackups() });
+  return NextResponse.json({ ok: true, backups: await listBackups() });
 }
 
 export async function POST(req: Request) {
@@ -18,16 +18,16 @@ export async function POST(req: Request) {
   if (b.action === 'create') {
     await createBackup();
     await auditHere('backup');
-    return NextResponse.json({ ok: true, backups: listBackups() });
+    return NextResponse.json({ ok: true, backups: await listBackups() });
   }
   if (b.action === 'download') {
     // o arquivo leva dados dos clientes e as chaves: pede a senha de novo
-    const r = verify(String(b.password ?? ''), String(b.code ?? ''), clientIp(await headers()));
+    const r = await verify(String(b.password ?? ''), String(b.code ?? ''), clientIp(await headers()));
     if (!r.ok) return bad(r.error, r.status === 401 ? 403 : r.status, { need: r.need });
-    const file = readBackup(String(b.name ?? ''));
+    const file = await readBackup(String(b.name ?? ''));
     if (!file) return bad('Cópia não encontrada.', 404);
     await auditHere('backup-download', String(b.name));
-    return new NextResponse(new Uint8Array(file), { headers: { 'Content-Type': 'application/octet-stream', 'Content-Disposition': `attachment; filename="${b.name}"` } });
+    return new NextResponse(file, { headers: { 'Content-Type': 'application/octet-stream', 'Content-Disposition': `attachment; filename="${b.name}"` } });
   }
   return bad('Ação desconhecida.');
 }

@@ -1,7 +1,7 @@
 'use client';
 import { TopBar } from '@/components/TopBar';
 import { useCart, FALLBACK_IMG, useAddress, addressComplete as isAddressComplete } from '@/lib/store';
-import Link from 'next/link';
+import { ShopLink as Link } from '@/components/ShopLink';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { track, onOrderPlaced } from '@/lib/pixel';

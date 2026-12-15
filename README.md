@@ -1,6 +1,6 @@
 # AchadinhoShow
 
-Loja mobile-first em Next.js 16 + Tailwind, com painel, banco SQLite, estoque, trocas, pixels (Meta/TikTok),
+Loja mobile-first em Next.js 16 + Tailwind, com painel, banco SQLite (arquivo local ou Turso, online), estoque, trocas, pixels (Meta/TikTok),
 e-mails via Resend e site da Transportadora RN com rastreio integrado.
 
 ## Rodar
@@ -21,17 +21,22 @@ npm run dev
 - `src/app/(carrier)/`: site da transportadora
 - `src/app/admin/`: painel
 - `src/app/api/`: rotas de API. Toda rota em `api/admin` confere `await isAdmin()`.
-- `src/lib/db.ts` e `src/lib/sqlite.ts`: banco. `src/lib/pricing.ts`: regra única de preço e frete
+- `src/lib/db.ts` e `src/lib/sqlite.ts`: banco. `src/lib/page-data.ts`: leituras das páginas (uma ida ao banco por visita). `src/lib/pricing.ts`: regra única de preço e frete
 - `src/lib/auth.ts`: senha, autenticador, sessões e registro de atividade
-- `src/lib/jobs.ts`: a cada 5 minutos cancela pedidos vencidos, envia lembretes e faz a cópia diária
+- `src/lib/jobs.ts`: cancela pedidos vencidos, envia lembretes e faz a cópia diária. Em servidor próprio roda a cada 5 minutos;
+  na Vercel é acionado pelas visitas (no máximo a cada 5 minutos) e por uma chamada diária (`vercel.json`)
+- `src/proxy.ts`: domínio próprio da transportadora
 - `src/data/products.ts`: catálogo inicial. Depois da primeira edição no painel vale o que está no banco
 
 ## Banco e cópias
 
-Tudo fica em `.data/` (ou na pasta de `DATA_DIR`): `loja.db`, fotos enviadas (`midia/`) e cópias (`backups/`).
+Com `TURSO_DATABASE_URL` e `TURSO_AUTH_TOKEN` (a Vercel cria as duas, com ou sem prefixo), tudo fica no banco online:
+pedidos, configurações, fotos e as 7 últimas cópias diárias, que você baixa em Segurança, no painel.
+
+Sem elas, tudo fica em `.data/` (ou na pasta de `DATA_DIR`): `loja.db`, fotos enviadas (`midia/`) e cópias (`backups/`).
 Os arquivos JSON antigos são importados na primeira abertura e guardados em `.data/legado/`.
 
-Restaurar uma cópia: pare o servidor, apague `loja.db-wal` e `loja.db-shm`, troque `loja.db` pelo arquivo da cópia e ligue de novo.
+Restaurar uma cópia no arquivo local: pare o servidor, apague `loja.db-wal` e `loja.db-shm`, troque `loja.db` pelo arquivo da cópia e ligue de novo.
 As fotos não entram na cópia do banco: guarde a pasta `midia/` também.
 
 ## Perdi o celular ou a senha
@@ -43,6 +48,8 @@ As fotos não entram na cópia do banco: guarde a pasta `midia/` também.
 ```bash
 node -e "const D=require('better-sqlite3');const d=new D((process.env.DATA_DIR||'.data')+'/loja.db');d.prepare(\"DELETE FROM kv WHERE k='security'\").run();d.prepare('DELETE FROM sessions').run()"
 ```
+
+Com banco online, abra o banco no painel do Turso e rode: `DELETE FROM kv WHERE k='security'; DELETE FROM sessions;`
 
 ## Pixels — eventos
 
@@ -78,6 +85,9 @@ separado da loja. A página de cada encomenda é `/transportadora/rastreio/{cód
 - O código aparece na página de obrigado e nos e-mails de pagamento confirmado e de envio.
 - Links antigos (`/rastreio?code=...`) redirecionam para o site da transportadora. O número do pedido também consulta.
 
+**Domínio próprio:** em `/admin/transportadora`, campo Domínio. Nesse endereço o site abre na raiz (`/rastreio/{código}`), e a loja e o
+painel não abrem. Os links só passam a usar o domínio depois de **Conferir domínio** dar certo.
+
 Duas formas de ligar o seu sistema, as duas em `/admin/transportadora`:
 
 1. **O seu sistema chama a loja** (chave gerada no painel, `Authorization: Bearer <chave>`):
@@ -88,14 +98,21 @@ Duas formas de ligar o seu sistema, as duas em `/admin/transportadora`:
 Sem integração, a consulta (`src/lib/track.ts`, também em `/api/rastreio/[code]`) lê os eventos do próprio pedido
 (recebido, pago, enviado, entregue e os lançados em /admin/rastreio) — NÃO gera eventos falsos ao longo do tempo.
 
+## Buscadores
+
+A loja e o site da transportadora ficam fora do Google: todas as páginas mandam `X-Robots-Tag: noindex` (`next.config.mjs`).
+Não crie um `robots.txt` bloqueando tudo: sem abrir a página, o buscador não lê o aviso.
+
 ## Publicar
 
-Precisa de um servidor que fique ligado e com disco permanente (VPS, Railway ou Render com volume, Fly.io).
-Vercel e similares não servem: apagam o arquivo do banco.
+**Vercel:** Storage → Create Database → **Turso**, conectado ao projeto. Em Settings → Environment Variables, crie `ADMIN_PASSWORD`
+(10 caracteres ou mais). Depois publique de novo. Sem o banco, a loja abre com os dados padrão, mas não aceita pedidos nem login.
+
+**Servidor próprio** (VPS, Railway ou Render com disco permanente):
 
 ```bash
 npm ci && npm run build && npm start
 ```
 
-Coloque um proxy com HTTPS na frente (Nginx, Caddy ou o do próprio provedor), repassando o IP do visitante em `X-Real-IP` ou `X-Forwarded-For`.
-Rode uma instância só: o banco é um arquivo local.
+Guarde a pasta de `DATA_DIR` num disco que não seja apagado. Coloque um proxy com HTTPS na frente, repassando o IP do visitante em
+`X-Real-IP` ou `X-Forwarded-For`. Com arquivo local, rode uma instância só.

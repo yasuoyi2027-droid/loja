@@ -8,17 +8,17 @@ export const hashKey = (k: string) => crypto.createHash('sha256').update(k).dige
 export const newInboundKey = () => 'rn_' + crypto.randomBytes(30).toString('base64url');
 
 /** null = autorizado; senão a resposta de erro pronta. */
-export function denyIntegration(req: Request): NextResponse | null {
+export async function denyIntegration(req: Request): Promise<NextResponse | null> {
   const err = (error: string, status: number) => NextResponse.json({ ok: false, error }, { status });
-  const saved = DB.config.get().carrier.inboundKeyHash;
+  const saved = (await DB.config.get()).carrier.inboundKeyHash;
   if (!saved) return err('Integração desligada. Gere uma chave em Transportadora, no painel.', 503);
   const ip = clientIp(req.headers);
-  if (blocked('int:' + ip, 20)) return err('Muitas tentativas com chave inválida.', 429);
+  if (await blocked('int:' + ip, 20)) return err('Muitas tentativas com chave inválida.', 429);
   const key = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim();
   if (!key || !crypto.timingSafeEqual(Buffer.from(hashKey(key)), Buffer.from(saved))) {
-    hit('int:' + ip, 10 * 60_000);
+    await hit('int:' + ip, 10 * 60_000);
     return err('Chave inválida.', 401);
   }
-  if (tooMany('int-ok', 600, 60_000)) return err('Limite de 600 chamadas por minuto.', 429);
+  if (await tooMany('int-ok', 600, 60_000)) return err('Limite de 600 chamadas por minuto.', 429);
   return null;
 }

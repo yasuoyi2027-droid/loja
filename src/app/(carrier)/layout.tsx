@@ -1,14 +1,14 @@
 import '@fontsource-variable/inter';
 import type { Metadata, Viewport } from 'next';
-import { DB } from '@/lib/db';
+import { getConfig } from '@/lib/page-data';
 import { carrierMark } from '@/components/carrier/brand';
 import { CarrierFooter, CarrierHeader } from '@/components/carrier/chrome';
 
 export const dynamic = 'force-dynamic';
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#071a35' };
 
-export function generateMetadata(): Metadata {
-  const { name } = DB.config.get().carrier;
+export async function generateMetadata(): Promise<Metadata> {
+  const { name } = (await getConfig()).carrier;
   const mark = carrierMark(name);
   const icon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#1257e0"/><text x="33" y="42" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="${mark.length > 2 ? 22 : 28}" font-weight="900" font-style="italic" fill="#fff">${mark}</text></svg>`;
   return {
@@ -19,8 +19,8 @@ export function generateMetadata(): Metadata {
 }
 
 // Site da transportadora: cabeçalho, rodapé e identidade próprios, fora do layout da loja.
-export default function CarrierLayout({ children }: { children: React.ReactNode }) {
-  const cfg = DB.config.get();
+export default async function CarrierLayout({ children }: { children: React.ReactNode }) {
+  const cfg = await getConfig();
   return (
     <div className="carrier-root">
       <CarrierHeader name={cfg.carrier.name} />

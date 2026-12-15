@@ -9,12 +9,12 @@ export async function POST(req: Request) {
   const { action } = await req.json().catch(() => ({}));
   if (action === 'create') {
     const key = newInboundKey();
-    DB.config.patch({ carrier: { inboundKeyHash: hashKey(key), inboundKeyHint: key.slice(-4) } });
+    await DB.config.patch({ carrier: { inboundKeyHash: hashKey(key), inboundKeyHint: key.slice(-4) } });
     await auditHere('secret', 'chave da integração de entregas');
     return NextResponse.json({ ok: true, key, hint: key.slice(-4) });
   }
   if (action === 'revoke') {
-    DB.config.patch({ carrier: { inboundKeyHash: '', inboundKeyHint: '' } });
+    await DB.config.patch({ carrier: { inboundKeyHash: '', inboundKeyHint: '' } });
     await auditHere('secret', 'chave da integração revogada');
     return NextResponse.json({ ok: true });
   }

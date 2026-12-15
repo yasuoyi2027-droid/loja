@@ -1,5 +1,5 @@
 'use client';
-import Link from 'next/link';
+import { ShopLink as Link } from '@/components/ShopLink';
 import { useState } from 'react';
 import { modelsOf } from '@/data/products';
 import { brl } from '@/lib/pricing';

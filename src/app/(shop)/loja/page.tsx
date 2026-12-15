@@ -2,7 +2,7 @@ import { TopBar } from '@/components/TopBar';
 import { modelsOf } from '@/data/products';
 import { ShopFooter } from '@/components/ShopFooter';
 import { campaign } from '@/lib/site';
-import { DB } from '@/lib/db';
+import { getConfig, getCatalog, getReviews } from '@/lib/page-data';
 import { brl, fmtCount, fmtRating } from '@/lib/format';
 import Link from 'next/link';
 import { BottomNav } from '@/components/BottomNav';
@@ -12,13 +12,13 @@ export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Loja' };
 
 export default async function LojaPage({ searchParams }: { searchParams: Promise<{ q?: string | string[] }> }) {
-  const PRODUCT = DB.catalog.get();
+  const PRODUCT = await getCatalog();
   const MODELS = modelsOf(PRODUCT);
-  const camp = campaign();
+  const camp = campaign(await getConfig());
   const q = String((await searchParams).q ?? '').trim().slice(0, 80);
   const norm = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  const reviews = DB.reviews.get();
-  const store = DB.config.get().store;
+  const reviews = await getReviews();
+  const store = (await getConfig()).store;
   const showRating = reviews.total > 0;
   const all = q ? MODELS.filter((m) => norm(m.title).includes(norm(q))) : MODELS;
   return (

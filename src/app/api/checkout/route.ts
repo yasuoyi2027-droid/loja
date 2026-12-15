@@ -8,13 +8,17 @@ import { chargeCard, makePix } from '@/lib/payments';
 import { publicOrigin } from '@/lib/origin';
 import { priceOrder } from '@/lib/pricing';
 import { UFS } from '@/data/products';
+import { dbMode } from '@/lib/sqlite';
+
+export const maxDuration = 60; // o banco pode demorar até 45 s para aprovar um cartão
 
 const clean = (v: unknown, max = 160) => String(v ?? '').trim().slice(0, max);
 const digits = (v: unknown, max = 14) => String(v ?? '').replace(/\D/g, '').slice(0, max);
 
 export async function POST(req: Request) {
+  if (dbMode() === 'none') return NextResponse.json({ ok: false, error: 'A loja ainda não está recebendo pedidos. Tente mais tarde.' }, { status: 503 });
   // freio contra robô criando pedido em massa (cada pedido reserva estoque)
-  if (tooMany('order:' + clientIp(req.headers), 12, 10 * 60_000) || tooMany('order:*', 600, 10 * 60_000)) {
+  if (await tooMany('order:' + clientIp(req.headers), 12, 10 * 60_000) || await tooMany('order:*', 600, 10 * 60_000)) {
     return NextResponse.json({ ok: false, error: 'Muitos pedidos em sequência. Aguarde alguns minutos e tente de novo.' }, { status: 429 });
   }
   let body: any;
@@ -25,7 +29,7 @@ export async function POST(req: Request) {
   }
 
   try {
-    const cfg = DB.config.get();
+    const cfg = await DB.config.get();
     const method = body?.method;
     if (method !== 'pix' && method !== 'card') {
       return NextResponse.json({ ok: false, error: 'Escolha um método de pagamento.' }, { status: 400 });
@@ -35,7 +39,7 @@ export async function POST(req: Request) {
     }
 
     // Preço: o servidor recalcula a partir do catálogo. Nada de preço/total vindo do navegador é usado.
-    const catalog = DB.catalog.get();
+    const catalog = await DB.catalog.get();
     const uf = clean(body?.addr?.state, 2).toUpperCase();
     const rawItems = Array.isArray(body?.items) ? body.items : [];
     const priced = priceOrder(catalog, rawItems.slice(0, 40).map((i: any) => ({ sku: String(i?.variantSku ?? ''), qty: Number(i?.qty) })), method, uf);
@@ -73,7 +77,7 @@ export async function POST(req: Request) {
       const problem = cardProblem(card);
       if (problem) return NextResponse.json({ ok: false, error: problem }, { status: 400 });
       // freio contra quem testa cartões roubados na loja
-      if (tooMany('card:' + clientIp(req.headers), 6, 30 * 60_000)) {
+      if (await tooMany('card:' + clientIp(req.headers), 6, 30 * 60_000)) {
         return NextResponse.json({ ok: false, error: 'Muitas tentativas com cartão. Aguarde 30 minutos ou pague com Pix.' }, { status: 429 });
       }
     }
@@ -83,7 +87,7 @@ export async function POST(req: Request) {
       id,
       createdAt: new Date().toISOString(),
       status: 'pix_pending', // aguardando pagamento (só muda para "paid" com a confirmação do gateway)
-      trackingCode: makeTrackingCode(), // o cliente já acompanha pelo site da transportadora desde o pedido
+      trackingCode: await makeTrackingCode(), // o cliente já acompanha pelo site da transportadora desde o pedido
       customer,
       address,
       items: priced.lines.map((l) => ({ sku: l.sku, title: catalog.title, variant: l.name, qty: l.qty, price: l.unit })),
@@ -94,15 +98,15 @@ export async function POST(req: Request) {
       note: clean(body?.note, 200) || undefined,
       payment: { method },
     };
-    DB.orders.place(order);
+    await DB.orders.place(order);
     if (charge) {
       const origin = await publicOrigin();
       if (method === 'card') {
         const r = await chargeCard(id, card, origin);
         if (!r.ok) return NextResponse.json({ ok: false, code: 'card', error: r.error }, { status: 402 });
-      } else await makePix(id, origin);
+      } else await makePix(id, origin).catch((e) => console.error('[checkout] pix', id, e)); // o pedido já existe: o cliente gera o Pix na página dele
     }
-    after(() => { const o = DB.orders.get(id); if (o?.status === 'pix_pending') return notifyNewOrder(o); });
+    after(async () => { const o = await DB.orders.get(id); if (o?.status === 'pix_pending') await notifyNewOrder(o); });
     return NextResponse.json({ ok: true, orderId: id, total: order.total, trackingCode: order.trackingCode });
   } catch (e) {
     if (e instanceof StockError) {

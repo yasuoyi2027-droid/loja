@@ -1,12 +1,12 @@
 import { LegalPage, Sec } from '@/components/LegalPage';
 import { PixelOptOut } from '@/components/PixelOptOut';
-import { DB } from '@/lib/db';
+import { getConfig } from '@/lib/page-data';
 import { fmtCnpj } from '@/lib/validators';
 
 export const metadata = { title: 'Política de privacidade' };
 
-export default function Privacidade() {
-  const { store, carrier } = DB.config.get();
+export default async function Privacidade() {
+  const { store, carrier } = await getConfig();
   const who = store.companyName || store.name;
   return (
     <LegalPage title="Política de privacidade" updated="15/12/2026">

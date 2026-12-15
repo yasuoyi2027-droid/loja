@@ -9,7 +9,8 @@ export async function POST(req: Request) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(to ?? ''))) {
     return NextResponse.json({ ok: false, error: 'Informe um e-mail válido para o teste.' }, { status: 400 });
   }
-  const res = await sendEmail(String(to), `Teste de e-mail · ${DB.config.get().store.name}`, tplTest());
+  const cfg = await DB.config.get();
+  const res = await sendEmail(String(to), `Teste de e-mail · ${cfg.store.name}`, tplTest(cfg));
   if (res.ok) return NextResponse.json({ ok: true });
   const error =
     res.reason === 'no-api-key' ? 'Salve a API key do Resend antes de testar.'
