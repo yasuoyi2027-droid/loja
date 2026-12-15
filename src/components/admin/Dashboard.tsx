@@ -6,6 +6,8 @@ import {
   Receipt, ShoppingBag, Table2, type LucideIcon,
 } from 'lucide-react';
 import { Avatar, Badge, Card, EmptyState, PageHeader, Segmented, Stat, cardBase, cx, money } from './ui';
+import { Funnel } from './Funnel';
+import type { FunnelData } from '@/lib/visits';
 import { ORDER_STATUSES, STATUS_LABEL, STATUS_TONE, type OrderStatus } from '@/lib/tracking';
 
 export type DashOrder = {
@@ -26,7 +28,7 @@ const dayLong = (t: number) => {
 };
 const pct = (a: number, b: number) => (b > 0 ? ((a - b) / b) * 100 : null);
 
-export function Dashboard({ orders, checklist }: { orders: DashOrder[]; checklist: CheckItem[] }) {
+export function Dashboard({ orders, checklist, funnels, since }: { orders: DashOrder[]; checklist: CheckItem[]; funnels: Record<Period, FunnelData>; since: string | null }) {
   const [period, setPeriod] = useState<Period>('7');
   const days = Number(period);
 
@@ -95,6 +97,8 @@ export function Dashboard({ orders, checklist }: { orders: DashOrder[]; checklis
         <Stat icon={Receipt} tone="violet" label="Ticket médio" value={money(m.ticket)} sub="por pedido pago" />
         <Stat icon={Percent} tone="amber" label="Taxa de pagamento" value={m.payRate === null ? '—' : `${m.payRate.toFixed(0)}%`} sub={m.payRate === null ? 'sem pedidos no período' : 'dos pedidos feitos foram pagos'} />
       </div>
+
+      <div className="mt-4"><Funnel data={funnels[period]} days={days} since={since} /></div>
 
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] gap-4 mt-4">
         <RevenueChart series={m.series} total={m.revenue} periodLabel={periodLabel} />

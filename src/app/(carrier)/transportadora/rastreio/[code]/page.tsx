@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import { getConfig } from '@/lib/page-data';
 import { lookupTracking, type TrackData } from '@/lib/track';
-import { CARRIER_STEPS, carrierStep, isValidRnCode, looksLikeRnCode, normalizeCode } from '@/lib/tracking';
+import { CARRIER_STEPS, carrierStep, deliveryTerm, isValidRnCode, looksLikeRnCode, normalizeCode } from '@/lib/tracking';
 import { CopyCode, TrackActions, TrackSearch } from '@/components/carrier/client';
 import { carrierContacts } from '@/lib/site';
 
@@ -131,6 +131,7 @@ function Result({ data, code, wa, email }: { data: TrackData; code: string; wa: 
   const shown = data.trackingCode || code;
   const canceled = data.status === 'canceled';
   const delivered = data.status === 'delivered';
+  const term = data.deadline ? deliveryTerm(data.events, data.maxDays) : null;
   const bar = delivered ? 'bg-emerald-500' : 'bg-rn';
 
   const facts: { Icon: LucideIcon; label: string; value: string; note?: string }[] = [];
@@ -183,6 +184,18 @@ function Result({ data, code, wa, email }: { data: TrackData; code: string; wa: 
               </ol>
             )}
           </div>
+          {term && (
+            <div className="px-4 sm:px-7 py-4 border-t border-slate-100 bg-slate-50/70">
+              <div className="flex items-baseline justify-between gap-3 text-[13.5px]">
+                <span className="font-semibold text-rn-navy">{term.late ? 'Prazo máximo encerrado' : `Dia ${term.day} de ${term.total} do prazo`}</span>
+                <span className="text-slate-600 text-right">{term.late ? 'terminou em' : 'entrega até'} {fmtDay(new Date(term.limit).toISOString())}</span>
+              </div>
+              <div className="mt-2.5 h-1.5 rounded-full bg-slate-200 overflow-hidden" role="progressbar" aria-label="Dias do prazo de entrega" aria-valuemin={0} aria-valuemax={term.total} aria-valuenow={term.day}>
+                <div className={`h-full rounded-full ${term.late ? 'bg-amber-500' : 'bg-rn'}`} style={{ width: `${(term.day / term.total) * 100}%` }} />
+              </div>
+              <p className="mt-2 text-[12.5px] text-slate-500 leading-relaxed">{term.late ? 'Fale com o nosso atendimento para verificarmos a sua encomenda.' : 'Dias corridos desde a postagem. A encomenda pode chegar antes.'}</p>
+            </div>
+          )}
           {data.status === 'pix_pending' && (
             <div className="px-5 sm:px-7 py-3.5 bg-amber-50 border-t border-amber-100 text-[13px] text-amber-900 flex items-start gap-2.5">
               <Clock className="w-4 h-4 mt-0.5 shrink-0" /> Aguardando a confirmação do pagamento. Ainda não há encomenda em transporte.

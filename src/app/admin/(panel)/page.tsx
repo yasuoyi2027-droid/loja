@@ -3,6 +3,7 @@ import { isAdmin, securityStatus } from '@/lib/auth';
 import { contacts, siteUrl } from '@/lib/site';
 import { DB } from '@/lib/db';
 import { ironpayReady } from '@/lib/ironpay';
+import { countingSince, funnel } from '@/lib/visits';
 import { Dashboard, type DashOrder, type CheckItem } from '@/components/admin/Dashboard';
 
 export const dynamic = 'force-dynamic';
@@ -40,5 +41,7 @@ export default async function AdminDashboard() {
     { ok: !!contacts(cfg).wa, label: 'WhatsApp do suporte', todo: 'O botão de WhatsApp da loja fica oculto até você informar o número.', href: '/admin/loja' },
   ];
 
-  return <Dashboard orders={orders} checklist={checklist} />;
+  const [f7, f30, f90, since] = await Promise.all([funnel(7), funnel(30), funnel(90), countingSince()]);
+
+  return <Dashboard orders={orders} checklist={checklist} funnels={{ '7': f7, '30': f30, '90': f90 }} since={since} />;
 }

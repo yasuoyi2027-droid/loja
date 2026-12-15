@@ -3,7 +3,7 @@ import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { ExternalLink, History, PackageCheck, PackageSearch, Plus, RefreshCw, Route, Search, Truck } from 'lucide-react';
 import { api, Avatar, Badge, Btn, Card, EmptyState, Label, Loading, Notice, PageHeader, cx, inputCls, useToast } from '@/components/admin/ui';
-import { STATUS_LABEL, STATUS_TONE, TRACKING_STAGES, fmtDateTime } from '@/lib/tracking';
+import { STATUS_LABEL, STATUS_TONE, TRACKING_STAGES, deliveryTerm, fmtDateTime } from '@/lib/tracking';
 import type { Order } from '@/lib/db';
 
 // valor para <input type="datetime-local"> no fuso do navegador
@@ -24,6 +24,7 @@ export default function RastreioAdminPage() {
 function RastreioAdmin() {
   const sp = useSearchParams();
   const [orders, setOrders] = useState<Order[] | null>(null);
+  const [maxDays, setMaxDays] = useState(45);
   const [error, setError] = useState('');
   const [selId, setSelId] = useState<string | null>(sp.get('id'));
   const [q, setQ] = useState('');
@@ -36,6 +37,7 @@ function RastreioAdmin() {
     const j = await api('/api/admin/orders');
     if (!j.ok) return setError(j.error || 'Não foi possível carregar os pedidos.');
     setOrders(j.orders);
+    if (j.maxDays) setMaxDays(j.maxDays);
   }
   useEffect(() => { load(); }, []);
 
@@ -131,7 +133,7 @@ function RastreioAdmin() {
                   <span className="flex-1 min-w-0">
                     <span className="block text-[14px] font-medium text-slate-900 truncate">{o.customer.name}</span>
                     <span className="block text-[12px] text-slate-500 truncate">{o.trackingCode ? <span className="font-mono">{o.trackingCode}</span> : 'sem código'}</span>
-                    <span className="mt-1 inline-block"><Badge tone={STATUS_TONE[o.status]}>{STATUS_LABEL[o.status]}</Badge></span>
+                    <span className="mt-1 flex flex-wrap items-center gap-1.5"><Badge tone={STATUS_TONE[o.status]}>{STATUS_LABEL[o.status]}</Badge><Term o={o} maxDays={maxDays} /></span>
                   </span>
                 </button>
               </li>
@@ -142,7 +144,7 @@ function RastreioAdmin() {
         {!sel ? (
           <Card><EmptyState icon={Route} title="Selecione um pedido" desc="Escolha um pedido na lista para informar o código e lançar as movimentações." /></Card>
         ) : (
-          <OrderTracking key={sel.id} o={sel} busy={busy} act={act} />
+          <OrderTracking key={sel.id} o={sel} maxDays={maxDays} busy={busy} act={act} />
         )}
       </div>
       {toast.node}
@@ -150,7 +152,15 @@ function RastreioAdmin() {
   );
 }
 
-function OrderTracking({ o, busy, act }: { o: Order; busy: boolean; act: (body: Record<string, unknown>, okMsg: string) => Promise<boolean> }) {
+/** Dia do prazo das encomendas a caminho. Fica vermelho quando passa. */
+function Term({ o, maxDays }: { o: Order; maxDays: number }) {
+  const t = o.status === 'shipped' ? deliveryTerm(o.events, maxDays) : null;
+  if (!t) return null;
+  const near = !t.late && t.total - t.day < 5;
+  return <span className={cx('text-[12px] font-medium', t.late ? 'text-rose-700' : near ? 'text-amber-700' : 'text-slate-500')}>{t.late ? 'prazo vencido' : `dia ${t.day} de ${t.total}`}</span>;
+}
+
+function OrderTracking({ o, maxDays, busy, act }: { o: Order; maxDays: number; busy: boolean; act: (body: Record<string, unknown>, okMsg: string) => Promise<boolean> }) {
   const [code, setCode] = useState(o.trackingCode || '');
   const [stage, setStage] = useState<string>('');
   const [custom, setCustom] = useState('');
@@ -179,7 +189,7 @@ function OrderTracking({ o, busy, act }: { o: Order; busy: boolean; act: (body: 
         <div className="flex-1 min-w-[200px]">
           <div className="text-[15px] font-semibold text-slate-900">{o.customer.name}</div>
           <div className="text-[12px] text-slate-500"><span className="font-mono">{o.id}</span> · {o.address.city}/{o.address.state}</div>
-          <div className="mt-1.5"><Badge tone={STATUS_TONE[o.status]}>{STATUS_LABEL[o.status]}</Badge></div>
+          <div className="mt-1.5 flex flex-wrap items-center gap-2"><Badge tone={STATUS_TONE[o.status]}>{STATUS_LABEL[o.status]}</Badge><Term o={o} maxDays={maxDays} /></div>
         </div>
         <Btn small variant="outline" icon={ExternalLink} href={`/transportadora/rastreio/${encodeURIComponent(o.trackingCode || o.id)}`} target="_blank">Ver como o cliente vê</Btn>
       </div>

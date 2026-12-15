@@ -23,6 +23,7 @@ export default async function Privacidade() {
           <li><b>Pedidos de troca e devolução:</b> o motivo informado, para resolver a solicitação.</li>
           <li><b>Endereço IP:</b> usado por pouco tempo para impedir abuso do site.</li>
           <li><b>Navegação:</b> páginas vistas e etapas da compra, quando os pixels de anúncio estão ligados.</li>
+          <li><b>Contagem de visitas:</b> um número sorteado no seu aparelho, para sabermos quantas pessoas visitaram a loja e até que etapa da compra foram. É apagado em 120 dias e para de valer se você desligar a medição abaixo.</li>
         </ul>
         <p>O carrinho e o endereço que você digita ficam guardados no seu próprio aparelho até você finalizar o pedido.</p>
       </Sec>

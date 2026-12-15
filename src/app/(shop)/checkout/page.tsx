@@ -5,6 +5,7 @@ import { ShopLink as Link } from '@/components/ShopLink';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { track, onOrderPlaced } from '@/lib/pixel';
+import { countVisit, visitorId } from '@/lib/visit-client';
 import { priceOrder, brl, type PayMethod } from '@/lib/pricing';
 import { useShop } from '@/components/ShopContext';
 import { pixCheaper, priceNote, sumCoupons } from '@/data/products';
@@ -90,6 +91,9 @@ export default function CheckoutPage() {
     });
   }, []); // eslint-disable-line
 
+  const hasItems = items.length > 0;
+  useEffect(() => { if (hasItems) countVisit('checkout'); }, [hasItems]); // vale também para quem recarrega ou volta direto no checkout
+
   const addressComplete = hydrated && isAddressComplete(addr);
 
   async function fazerPedido() {
@@ -106,7 +110,7 @@ export default function CheckoutPage() {
       const res = await fetch('/api/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ items: items.map((i) => ({ variantSku: i.variantSku, qty: i.qty })), addr, method, note, expected: priced.total, ...(withCard ? { card: cardPayload(card) } : {}) }),
+        body: JSON.stringify({ items: items.map((i) => ({ variantSku: i.variantSku, qty: i.qty })), addr, method, note, visitor: visitorId(), expected: priced.total, ...(withCard ? { card: cardPayload(card) } : {}) }),
       });
       const j = await res.json().catch(() => ({}));
       if (!res.ok || !j.ok) {

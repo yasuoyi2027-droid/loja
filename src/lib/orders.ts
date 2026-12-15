@@ -1,6 +1,7 @@
 // Regras de mudança de status de pedido — usadas pelo admin e pelo webhook do gateway.
 import { DB, makeTrackingCode, newEventId, type Order } from './db';
 import type { OrderStatus, TrackingEvent } from './tracking';
+import { markVisit } from './visits';
 import { sendEmail, type SendResult } from './email';
 import { mailCode, mailDelivered, mailMovement, mailNewSale, mailPaid, mailReceived, mailShipped, type Mail } from './email-templates';
 
@@ -48,6 +49,7 @@ export async function setOrderStatus(id: string, status: OrderStatus, opt: { onl
   if (!res) return gone;
   const { order: updated, changed } = res;
   if (!changed) return { order: updated, email: 'none', changed };
+  if (status === 'paid' && updated.visit) await markVisit(updated.visit, 'paid').catch((e) => console.error('[funil]', e));
 
   const cfg = await DB.config.get();
   const tpl = cfg.email.templates;

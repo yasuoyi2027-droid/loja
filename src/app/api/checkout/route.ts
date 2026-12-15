@@ -9,6 +9,8 @@ import { publicOrigin } from '@/lib/origin';
 import { priceOrder } from '@/lib/pricing';
 import { UFS } from '@/data/products';
 import { dbMode } from '@/lib/sqlite';
+import { isAdmin } from '@/lib/auth';
+import { cleanVisitor, markVisit, visitOf } from '@/lib/visits';
 
 export const maxDuration = 60; // o banco pode demorar até 45 s para aprovar um cartão
 
@@ -82,6 +84,8 @@ export async function POST(req: Request) {
       }
     }
 
+    const visitor = cleanVisitor(body?.visitor);
+    const visit = visitor && !(await isAdmin()) ? visitOf(visitor) : undefined; // compra de teste do lojista não entra no funil
     const id = makeOrderId();
     const order: Order = {
       id,
@@ -97,8 +101,10 @@ export async function POST(req: Request) {
       total: priced.total,
       note: clean(body?.note, 200) || undefined,
       payment: { method },
+      visit,
     };
     await DB.orders.place(order);
+    if (visit) after(() => markVisit(visit, 'order').catch((e) => console.error('[funil]', e)));
     if (charge) {
       const origin = await publicOrigin();
       if (method === 'card') {

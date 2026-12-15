@@ -75,6 +75,15 @@ export function carrierStep(status: string, events: { status: string }[]): numbe
   return 0;
 }
 
+/** Contagem do prazo a partir da postagem registrada. Só datas: não diz nada sobre onde a encomenda está. */
+export function deliveryTerm(events: { date: string; status: string }[] | undefined, totalDays: number, now = Date.now()) {
+  const posted = events?.find((e) => /objeto postado/i.test(e.status));
+  const start = posted ? new Date(posted.date).getTime() : NaN;
+  if (isNaN(start)) return null;
+  const limit = start + totalDays * 864e5;
+  return { start, limit, day: Math.min(totalDays, Math.max(1, Math.ceil((now - start) / 864e5))), total: totalDays, late: now > limit };
+}
+
 export const fmtDateTime = (iso: string) => {
   const d = new Date(iso);
   if (isNaN(d.getTime())) return iso;

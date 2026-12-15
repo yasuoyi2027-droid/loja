@@ -1,19 +1,51 @@
 // Tarefas automáticas: conferir pagamentos, cancelar pedidos vencidos, lembrar o cliente e fazer a cópia diária.
 // Servidor ligado direto: a cada 5 minutos. Na Vercel: as visitas à loja e ao painel acionam (no máximo a cada 5 minutos),
 // e uma chamada diária (vercel.json) garante que rodem mesmo sem visitas.
-import { DB } from './db';
+import { DB, type Config } from './db';
 import { setOrderStatus } from './orders';
 import { sendEmail } from './email';
-import { mailReminder } from './email-templates';
+import { mailNotice, mailProgress, mailReminder } from './email-templates';
+import { deliveryTerm } from './tracking';
 import { checkCarrierDomain } from './carrier-domain';
 import { syncPayment } from './payments';
 import { createBackup, listBackups } from './backup';
 import { cleanLimits } from './ratelimit';
+import { cleanVisits } from './visits';
 import { dbMode, tryLock } from './sqlite';
 
 const HOUR = 3_600_000;
 const EVERY = 5 * 60_000;
 const BUDGET = 40_000; // na Vercel cada execução tem tempo contado; o que faltar fica para a próxima
+
+/**
+ * Encomendas a caminho: avisa o cliente de quanto do prazo já passou e avisa a loja quando ele está acabando.
+ * O intervalo conta da última novidade de verdade, então quem acabou de receber uma movimentação não recebe outro e-mail.
+ */
+async function followDeliveries(cfg: Config, started: number) {
+  const { email, carrier } = cfg;
+  for (const { id } of await DB.orders.byStatus('shipped')) {
+    if (Date.now() - started > BUDGET) break;
+    const o = await DB.orders.get(id);
+    const term = o && o.status === 'shipped' ? deliveryTerm(o.events, carrier.totalDays) : null;
+    if (!o || !term) continue;
+    const now = Date.now();
+    const lastNews = Math.max(term.start, +new Date(o.progressAt || 0), ...(o.events ?? []).map((e) => +new Date(e.date)));
+    if (email.templates.progress && o.customer.email && !term.late && now - lastNews >= email.progressDays * 24 * HOUR) {
+      const r = await sendEmail(o.customer.email, mailProgress(o, cfg, now));
+      // sem resposta do Resend o e-mail pode ter saído: conta como enviado para não repetir
+      if (r.ok || r.reason === 'exception') await DB.orders.update(id, { progressAt: new Date(now).toISOString() });
+    }
+    const stage = term.late ? 'late' : term.limit - now < 5 * 24 * HOUR ? 'near' : undefined;
+    if (stage && o.termWarned !== stage && email.notifyEmail) {
+      const code = o.trackingCode || id, limit = new Date(term.limit).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+      const r = await sendEmail(email.notifyEmail, mailNotice(cfg,
+        stage === 'late' ? `Encomenda ${code} passou do prazo` : `Encomenda ${code} perto do fim do prazo`,
+        `${o.customer.name}, ${o.address.city}/${o.address.state}.\nPrazo de ${carrier.totalDays} dias: ${stage === 'late' ? 'terminou' : 'termina'} em ${limit}.\nSe já foi entregue, marque como entregue. Se não foi, confira onde está e fale com o cliente.`,
+        `/admin/rastreio?id=${encodeURIComponent(id)}`));
+      if (r.ok || r.reason === 'exception') await DB.orders.update(id, { termWarned: stage });
+    }
+  }
+}
 
 async function runJobs() {
   const started = Date.now();
@@ -43,7 +75,9 @@ async function runJobs() {
       if (r.ok) await DB.orders.update(o.id, { reminderAt: new Date().toISOString() });
     }
   }
+  await followDeliveries(cfg, started);
   await cleanLimits();
+  await cleanVisits();
   // domínio da transportadora apontado para cá: os links passam a usar ele sem precisar conferir no painel
   if (process.env.VERCEL && cfg.carrier.domain && !cfg.carrier.domainOn) await checkCarrierDomain(cfg.carrier.domain);
   const last = (await listBackups())[0];

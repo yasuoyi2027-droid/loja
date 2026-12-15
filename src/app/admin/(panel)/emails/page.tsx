@@ -1,9 +1,9 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { AtSign, BadgeCheck, BellRing, Clock, Eye, Inbox, KeyRound, Mail, Monitor, PackageCheck, PackageSearch, ReceiptText, Route, Send, Smartphone, Store, Truck, User } from 'lucide-react';
+import { AtSign, BadgeCheck, BellRing, CalendarClock, Clock, Eye, Inbox, KeyRound, Mail, Monitor, PackageCheck, PackageSearch, ReceiptText, Route, Send, Smartphone, Store, Truck, User } from 'lucide-react';
 import { api, Btn, Card, Field, Loading, Notice, PageHeader, Pill, SaveBar, Toggle, cx, inputCls, useConfig, useToast } from '@/components/admin/ui';
 
-const CARRIER_MAILS = [['code', 'Código de rastreio'], ['shipped', 'Postada'], ['movement', 'Movimentação'], ['out', 'Saiu para entrega'], ['delivered', 'Entregue'], ['support', 'Resposta do SAC']] as const;
+const CARRIER_MAILS = [['code', 'Código de rastreio'], ['shipped', 'Postada'], ['movement', 'Movimentação'], ['out', 'Saiu para entrega'], ['progress', 'Aviso de prazo'], ['delivered', 'Entregue'], ['support', 'Resposta do SAC']] as const;
 const STORE_MAILS = [['received', 'Pedido recebido'], ['reminder', 'Lembrete'], ['paid', 'Pagamento confirmado'], ['newSale', 'Aviso para você']] as const;
 
 export default function EmailsPage() {
@@ -37,6 +37,15 @@ export default function EmailsPage() {
             <Toggle icon={PackageSearch} label="Código de rastreio" desc="Assim que o pagamento é confirmado." checked={!!e.templates.code} onChange={(v) => setTpl('code', v)} />
             <Toggle icon={Truck} label="Encomenda postada" desc="Quando você marca o pedido como enviado." checked={!!e.templates.shipped} onChange={(v) => setTpl('shipped', v)} />
             <Toggle icon={Route} label="Movimentações" desc="Em trânsito, saiu para entrega e as outras que você lançar em Rastreio." checked={!!e.templates.movement} onChange={(v) => setTpl('movement', v)} />
+            <Toggle icon={CalendarClock} label="Aviso de prazo automático" desc={`Depois de postada, se passar o intervalo sem novidade, o cliente recebe o dia do prazo (ex.: 12 de ${cfg.carrier.totalDays}) e a data limite.`} checked={!!e.templates.progress} onChange={(v) => setTpl('progress', v)} />
+            {e.templates.progress && (
+              <label className="flex items-center gap-2 py-3 text-[13.5px] text-slate-700">
+                Avisar a cada
+                <select value={e.progressDays} onChange={(ev) => patch('email', { progressDays: Number(ev.target.value) })} className={cx(inputCls, 'w-auto cursor-pointer')}>
+                  {[3, 5, 7, 10, 15].map((n) => <option key={n} value={n}>{n} dias sem novidade</option>)}
+                </select>
+              </label>
+            )}
             <Toggle icon={PackageCheck} label="Encomenda entregue" desc="Quando você marca como entregue." checked={!!e.templates.delivered} onChange={(v) => setTpl('delivered', v)} />
           </div>
         </Card>

@@ -9,7 +9,7 @@ const cleanCode = (v: unknown) => String(v ?? '').trim().toUpperCase().replace(/
 
 export async function GET() {
   if (!(await isAdmin())) return bad('não autorizado', 401);
-  return NextResponse.json({ ok: true, orders: await DB.orders.list() });
+  return NextResponse.json({ ok: true, orders: await DB.orders.list(), maxDays: (await DB.config.get()).carrier.totalDays });
 }
 
 export async function POST(req: Request) {

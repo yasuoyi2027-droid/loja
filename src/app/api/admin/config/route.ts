@@ -81,7 +81,8 @@ function clean(body: any, cur: Config, host: string) {
     out.email = {
       resendApiKey: track('chave do Resend', secret(e.resendApiKey, cur.email.resendApiKey, 'API key'), cur.email.resendApiKey),
       fromEmail, notifyEmail, fromName: text(e.fromName, 80).replace(/[<>"]/g, ''),
-      templates: { received: bool(t.received), reminder: bool(t.reminder), paid: bool(t.paid), code: bool(t.code), shipped: bool(t.shipped), movement: bool(t.movement), delivered: bool(t.delivered), newSale: bool(t.newSale) },
+      templates: { received: bool(t.received), reminder: bool(t.reminder), paid: bool(t.paid), code: bool(t.code), shipped: bool(t.shipped), movement: bool(t.movement), progress: bool(t.progress), delivered: bool(t.delivered), newSale: bool(t.newSale) },
+      progressDays: int(e.progressDays ?? cur.email.progressDays, 2, 30, 'Intervalo do aviso de prazo'),
     };
   }
   if (body.carrier) {

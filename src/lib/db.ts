@@ -48,7 +48,10 @@ export type Order = {
   stockHeld?: boolean; // as unidades deste pedido estão fora do estoque
   expired?: boolean; // cancelado por falta de pagamento no prazo
   reminderAt?: string; // lembrete de pagamento já enviado
+  progressAt?: string; // último aviso automático de prazo enviado ao cliente
+  termWarned?: 'near' | 'late'; // a loja já foi avisada de que o prazo está acabando ou acabou
   returns?: ReturnRequest[];
+  visit?: { day: string; id: string }; // visita que gerou o pedido, para o funil
 };
 
 export type Config = {
@@ -69,7 +72,8 @@ export type Config = {
     fromName?: string;
     notifyEmail?: string; // quem recebe o aviso de venda
     // code, shipped, movement e delivered são da transportadora
-    templates: { received: boolean; reminder: boolean; paid: boolean; code: boolean; shipped: boolean; movement: boolean; delivered: boolean; newSale: boolean };
+    templates: { received: boolean; reminder: boolean; paid: boolean; code: boolean; shipped: boolean; movement: boolean; progress: boolean; delivered: boolean; newSale: boolean };
+    progressDays: number; // aviso de prazo: dias sem novidade até o próximo e-mail
   };
   carrier: {
     name: string;
@@ -146,7 +150,8 @@ export const DEFAULT_CONFIG: Config = {
     fromEmail: 'contato@achadinhoshow.com.br',
     fromName: 'AchadinhoShow',
     notifyEmail: '',
-    templates: { received: true, reminder: true, paid: true, code: true, shipped: true, movement: true, delivered: true, newSale: true },
+    templates: { received: true, reminder: true, paid: true, code: true, shipped: true, movement: true, progress: true, delivered: true, newSale: true },
+    progressDays: 7,
   },
   carrier: { name: 'Transportadora RN', baseUrl: '', apiKey: '', totalDays: 45, cnpj: '00021607000158', address: 'Rua Padre Taddei, 10 - Pari, São Paulo - SP, 03028-020', phone: '11972182122', sacEmail: 'sac@transportadorarns.shop', domain: 'transportadorarns.shop', domainOn: false, inboundKeyHash: '', inboundKeyHint: '' },
   store: {

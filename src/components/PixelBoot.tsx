@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { track, type PixelLogEntry } from '@/lib/pixel';
+import { countVisit } from '@/lib/visit-client';
 
 /** Dispara PageView a cada página aberta e mostra o painel do modo de teste. */
 export function PixelBoot() {
@@ -19,6 +20,7 @@ export function PixelBoot() {
 
   useEffect(() => {
     track('PageView');
+    countVisit('visit');
   }, [path]);
 
   return debug ? <PixelDebug onExit={() => { try { sessionStorage.removeItem('as-pixel-debug'); } catch {} setDebug(false); }} /> : null;
