@@ -25,7 +25,7 @@ async function dump(): Promise<Buffer> {
   const out = new Database(':memory:');
   try {
     out.exec(SCHEMA);
-    for (const [table, cols] of [['kv', ['k', 'v', 'updated_at']], ['orders', ['id', 'tracking', 'created_at', 'status', 'doc']], ['audit', ['id', 'at', 'kind', 'detail', 'ip', 'n']]] as const) {
+    for (const [table, cols] of [['kv', ['k', 'v', 'updated_at']], ['orders', ['id', 'tracking', 'created_at', 'status', 'doc']], ['tickets', ['id', 'updated_at', 'unread', 'doc']], ['audit', ['id', 'at', 'kind', 'detail', 'ip', 'n']]] as const) {
       const rows = await db.all<Record<string, string | number | null>>(`SELECT ${cols.join(', ')} FROM ${table}`);
       const put = out.prepare(`INSERT INTO ${table} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`);
       out.transaction(() => { for (const r of rows) put.run(...cols.map((c) => r[c])); })();

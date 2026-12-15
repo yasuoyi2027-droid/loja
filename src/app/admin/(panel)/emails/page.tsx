@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { AtSign, BadgeCheck, BellRing, Clock, Eye, Inbox, KeyRound, Mail, Monitor, PackageCheck, PackageSearch, ReceiptText, Route, Send, Smartphone, Store, Truck, User } from 'lucide-react';
 import { api, Btn, Card, Field, Loading, Notice, PageHeader, Pill, SaveBar, Toggle, cx, inputCls, useConfig, useToast } from '@/components/admin/ui';
 
-const CARRIER_MAILS = [['code', 'Código de rastreio'], ['shipped', 'Postada'], ['movement', 'Movimentação'], ['out', 'Saiu para entrega'], ['delivered', 'Entregue']] as const;
+const CARRIER_MAILS = [['code', 'Código de rastreio'], ['shipped', 'Postada'], ['movement', 'Movimentação'], ['out', 'Saiu para entrega'], ['delivered', 'Entregue'], ['support', 'Resposta do SAC']] as const;
 const STORE_MAILS = [['received', 'Pedido recebido'], ['reminder', 'Lembrete'], ['paid', 'Pagamento confirmado'], ['newSale', 'Aviso para você']] as const;
 
 export default function EmailsPage() {

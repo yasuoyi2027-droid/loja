@@ -1,9 +1,11 @@
 import {
-  BadgeCheck, Boxes, CalendarClock, ChevronDown, ClipboardList, Mail, MapPin, MapPinned, MessageCircle, PackageCheck, PackageSearch, Phone, Route, Truck,
+  BadgeCheck, Boxes, CalendarClock, ChevronDown, ClipboardList, Headset, Mail, MapPin, MapPinned, MessageCircle, PackageCheck, PackageSearch, Phone, Route, Truck,
 } from 'lucide-react';
 import { getConfig } from '@/lib/page-data';
 import { TRACKING_STAGES } from '@/lib/tracking';
 import { TrackSearch } from '@/components/carrier/client';
+import { OpenSac } from '@/components/carrier/sac';
+import { carrierFaq } from '@/lib/carrier-faq';
 import { carrierContacts } from '@/lib/site';
 import { fmtPhone } from '@/lib/validators';
 
@@ -37,14 +39,7 @@ export default async function CarrierHome() {
     { s: 'Objeto entregue', d: 'A entrega foi concluída no endereço informado.' },
   ];
 
-  const faq = [
-    { q: 'Onde encontro o código de rastreio?', a: `Ele é gerado junto com o pedido. Aparece na página de confirmação da compra e nos e-mails de pagamento confirmado e de envio. Começa com RN e tem 12 caracteres (RN + 10 números).` },
-    { q: 'Posso rastrear pelo número do pedido?', a: 'Pode. Digite no campo de rastreio o número do pedido que você recebeu na compra (começa com AS).' },
-    { q: 'Quando o prazo começa a contar?', a: `A partir da movimentação “Objeto postado”. O prazo máximo é de ${days} dias corridos.` },
-    { q: 'O rastreio não atualizou. É normal?', a: 'Sim. O rastreio muda quando a encomenda passa por uma nova etapa, e entre um centro de distribuição e outro a encomenda pode ficar alguns dias sem novidade.' },
-    { q: 'Não vou estar em casa no dia da entrega. E agora?', a: 'Fale com o atendimento informando o código de rastreio para combinar a entrega.' },
-    { q: 'Minha encomenda passou do prazo.', a: 'Fale com o atendimento com o código de rastreio em mãos. Verificamos a situação e damos retorno.' },
-  ];
+  const faq = carrierFaq(days);
 
   return (
     <main>
@@ -174,7 +169,8 @@ export default async function CarrierHome() {
               </ul>
             )}
           </div>
-          <div className="flex flex-col sm:flex-row gap-3">
+          <div className="flex flex-col sm:flex-row lg:flex-col gap-3">
+            <OpenSac className="h-12 px-6 rounded-xl bg-rn hover:bg-rn-dark text-white font-semibold text-[15px] flex items-center justify-center gap-2"><Headset className="w-5 h-5" /> Abrir o SAC</OpenSac>
             {wa && (
               <a href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer" className="h-12 px-6 rounded-xl bg-white text-rn-navy font-semibold text-[15px] flex items-center justify-center gap-2 hover:bg-slate-100">
                 <MessageCircle className="w-5 h-5" /> WhatsApp
@@ -185,7 +181,6 @@ export default async function CarrierHome() {
                 <Mail className="w-5 h-5 shrink-0" /> <span className="truncate">{email}</span>
               </a>
             )}
-            {!wa && !phone && !email && <span className="inline-flex items-center gap-2 text-[14px] text-white/70"><MapPin className="w-4 h-4" /> Canais de atendimento em breve.</span>}
           </div>
         </div>
       </section>

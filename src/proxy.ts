@@ -26,7 +26,7 @@ export async function proxy(req: NextRequest) {
     if (url && /^\/transportadora(\/|$)/.test(pathname) && req.method === 'GET' && !req.headers.has('rsc')) return NextResponse.redirect(carrierHref(url, pathname) + search, 307);
     return NextResponse.next();
   }
-  if (/^\/(transportadora|api\/rastreio)(\/|$)/.test(pathname) || pathname === '/api/dominio') return NextResponse.next();
+  if (/^\/(transportadora|api\/rastreio|api\/sac)(\/|$)/.test(pathname) || pathname === '/api/dominio') return NextResponse.next();
   if (pathname === '/' || pathname === '/privacidade' || /^\/rastreio(\/|$)/.test(pathname)) return NextResponse.rewrite(new URL(`/transportadora${pathname === '/' ? '' : pathname}${search}`, req.url));
   return new NextResponse('Página não encontrada', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
 }

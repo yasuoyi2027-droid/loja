@@ -15,6 +15,7 @@ export default async function CarrierPrivacy() {
       <ul className="list-disc pl-5 space-y-1.5">
         <li><b>Nome, telefone, e-mail e endereço:</b> informados por você na compra e repassados pela loja remetente, para transportar a encomenda, entregar e avisar sobre o andamento.</li>
         <li><b>Movimentações da encomenda:</b> data, hora, local e etapa, para o rastreamento.</li>
+        <li><b>Mensagens do SAC:</b> nome, e-mail, código informado e o que você escrever, para responder à sua dúvida.</li>
         <li><b>Endereço IP:</b> usado por pouco tempo para impedir abuso do site.</li>
       </ul>
     ) },

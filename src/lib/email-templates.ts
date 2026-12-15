@@ -1,6 +1,7 @@
 // E-mails automáticos. Duas identidades: a da loja (compra e pagamento) e a da transportadora (tudo de rastreio).
 // Montados em tabelas com estilo em linha, que é o que Gmail, Outlook e celular mostram igual.
 import type { Config, Order } from './db';
+import type { Ticket } from './tickets';
 import { carrierMark } from './carrier-mark';
 import { carrierHref, carrierUrl } from './carrier-url';
 import { carrierContacts, contacts, siteUrl } from './site';
@@ -69,6 +70,21 @@ function steps(now: number, done: boolean) {
   return table(`<tr>${CARRIER_STEPS.map((l, i) => `<td width="20%" style="padding:0 ${i === 4 ? 0 : 5}px 0 0;vertical-align:top"><div style="height:5px;line-height:5px;font-size:0;border-radius:3px;background:${i <= now ? on : '#dfe7f3'}">&nbsp;</div><div style="padding-top:7px;font-size:11px;line-height:1.3;font-weight:${i === now ? 700 : 500};color:${i === now ? on : i < now ? '#071a35' : '#8a97ab'}">${l}</div></td>`).join('')}</tr>`, 'table-layout:fixed');
 }
 
+function carrierHeader(cfg: Config, pill: string, title: string, done = false) {
+  const tone = done ? ['#e7f7ee', '#0b7a3b'] : ['#ffffff', '#1257e0'];
+  const name = esc(cfg.carrier.name);
+  return `<tr><td class="px" bgcolor="#071a35" style="background:#071a35;padding:22px 36px">
+${table(`<tr><td width="44" style="vertical-align:middle">${carrierLogo(cfg)}</td><td style="padding-left:13px;vertical-align:middle"><div style="font-size:17px;font-weight:800;color:#ffffff;line-height:1.2">${name}</div><div style="font-size:11.5px;color:#9fb2d0;padding-top:3px">Rastreamento de encomendas</div></td></tr>`)}
+</td></tr>
+<tr><td class="px" bgcolor="#0b2752" style="background:#0b2752;padding:30px 36px 32px">
+<span style="display:inline-block;background:${tone[0]};color:${tone[1]};font-size:12px;font-weight:700;padding:5px 12px;border-radius:99px">${esc(pill)}</span>
+<h1 class="h1" style="margin:14px 0 0;font-size:27px;line-height:1.25;font-weight:800;color:#ffffff">${esc(title)}</h1>
+</td></tr>`;
+}
+
+const carrierFooter = ({ carrier }: Config, why: string) =>
+  `<b style="color:#071a35">${esc(carrier.name)}</b>${carrier.cnpj ? `<br>CNPJ ${fmtCnpj(carrier.cnpj)}` : ''}${carrier.address ? `<br>${addr(carrier.address)}` : ''}<br><br>${why}`;
+
 type CarrierMail = { o: Order; cfg: Config; subject: string; pill: string; title: string; text: string; latest?: TrackingEvent };
 
 function carrierMail({ o, cfg, subject, pill, title, text, latest }: CarrierMail): Mail {
@@ -80,16 +96,7 @@ function carrierMail({ o, cfg, subject, pill, title, text, latest }: CarrierMail
   const done = o.status === 'delivered';
   const limit = posted ? new Date(+new Date(posted.date) + carrier.totalDays * 864e5) : null;
   const link = trackLink(o, cfg);
-  const tone = done ? ['#e7f7ee', '#0b7a3b'] : ['#ffffff', '#1257e0'];
-  const name = esc(carrier.name);
-
-  const header = `<tr><td class="px" bgcolor="#071a35" style="background:#071a35;padding:22px 36px">
-${table(`<tr><td width="44" style="vertical-align:middle">${carrierLogo(cfg)}</td><td style="padding-left:13px;vertical-align:middle"><div style="font-size:17px;font-weight:800;color:#ffffff;line-height:1.2">${name}</div><div style="font-size:11.5px;color:#9fb2d0;padding-top:3px">Rastreamento de encomendas</div></td></tr>`)}
-</td></tr>
-<tr><td class="px" bgcolor="#0b2752" style="background:#0b2752;padding:30px 36px 32px">
-<span style="display:inline-block;background:${tone[0]};color:${tone[1]};font-size:12px;font-weight:700;padding:5px 12px;border-radius:99px">${esc(pill)}</span>
-<h1 class="h1" style="margin:14px 0 0;font-size:27px;line-height:1.25;font-weight:800;color:#ffffff">${esc(title)}</h1>
-</td></tr>`;
+  const header = carrierHeader(cfg, pill, title, done);
 
   const body = [
     block(p(`Olá, ${firstName(o)}. ${text}`, 'margin:0'), 28),
@@ -106,7 +113,7 @@ ${table(`<tr><td width="44" style="vertical-align:middle">${carrierLogo(cfg)}</t
     email || wa ? block(table(`<tr><td style="padding:17px 18px;font-size:13.5px;line-height:1.6;color:#3a4558"><b style="color:#071a35">Precisa de ajuda?</b><br>${email ? `Responda este e-mail ou escreva para <a href="mailto:${esc(email)}" style="color:#1257e0;font-weight:600;text-decoration:none">${esc(email)}</a>` : ''}${wa ? `${email ? '. Se preferir, ' : ''}<a href="https://wa.me/${wa}" style="color:#1257e0;font-weight:600;text-decoration:none">${email ? 'chame no WhatsApp' : 'Chame no WhatsApp'}</a>` : ''}. Tenha o código de rastreio em mãos.</td></tr>`, 'border:1px solid #dfe7f3;border-radius:12px'), 20) : '',
   ].join('');
 
-  const footer = `<b style="color:#071a35">${name}</b>${carrier.cnpj ? `<br>CNPJ ${fmtCnpj(carrier.cnpj)}` : ''}${carrier.address ? `<br>${addr(carrier.address)}` : ''}<br><br>Você recebeu este aviso porque há uma encomenda em seu nome.`;
+  const footer = carrierFooter(cfg, 'Você recebeu este aviso porque há uma encomenda em seu nome.');
   return { who: 'carrier', subject, html: page(RN, esc(`${pill}. Código ${code}.`), esc(subject), header, body, footer) };
 }
 
@@ -136,6 +143,20 @@ export function mailMovement(o: Order, cfg: Config, ev: TrackingEvent) {
     title: out ? 'Sua encomenda saiu para entrega' : 'Sua encomenda tem uma nova movimentação',
     text: out ? 'O entregador está a caminho do seu endereço. Deixe alguém avisado para receber.' : 'Veja a atualização mais recente:',
   });
+}
+
+/** Resposta do SAC. O botão abre a mesma conversa no site, em qualquer aparelho. */
+export function mailSupport(t: Pick<Ticket, 'id' | 'token' | 'name' | 'messages'>, cfg: Config, text: string): Mail {
+  const own = carrierUrl(cfg), base = own || (siteUrl(cfg) && `${siteUrl(cfg)}/transportadora`);
+  const asked = [...t.messages].reverse().find((m) => m.from === 'client');
+  const nl = (v: string) => esc(v).replace(/\n/g, '<br>');
+  const body = [
+    block(p(`Olá, ${esc(t.name.split(' ')[0])}. Respondemos a sua mensagem:`, 'margin:0'), 28),
+    block(table(`<tr><td style="padding:17px 18px;font-size:15px;line-height:1.6;color:#071a35">${nl(text)}</td></tr>`, 'background:#f3f7ff;border-left:4px solid #1257e0;border-radius:6px'), 18),
+    base ? block(button(`${base}/#sac=${t.id}.${t.token}`, 'Continuar a conversa', '#1257e0')) : '',
+    asked ? block(`<div style="font-size:13px;color:#5b6b85;padding-bottom:4px">Você escreveu:</div><div style="font-size:13.5px;line-height:1.6;color:#3a4558">${nl(asked.text.slice(0, 600))}</div>`) : '',
+  ].join('');
+  return { who: 'carrier', subject: `Resposta do SAC, protocolo ${t.id}`, html: page(RN, esc(text.slice(0, 120)), 'Resposta do SAC', carrierHeader(cfg, `Protocolo ${t.id}`, 'O SAC respondeu você'), body, carrierFooter(cfg, 'Você recebeu este e-mail porque abriu um atendimento no nosso site.')) };
 }
 
 // ── Loja ───────────────────────────────────────────────────────────────────

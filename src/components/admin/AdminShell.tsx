@@ -3,12 +3,12 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Activity, Bell, ChevronRight, CircleCheck, Clock, CornerDownLeft, CreditCard, ExternalLink, LayoutDashboard, LogOut, Mail, Menu,
+  Activity, Bell, ChevronRight, CircleCheck, Clock, CornerDownLeft, CreditCard, ExternalLink, Headset, LayoutDashboard, LogOut, Mail, Menu,
   Package, PackageSearch, Route, ShieldCheck, Undo2, Search, ShoppingBag, Star, Store, Truck, X, type LucideIcon,
 } from 'lucide-react';
 import { cx } from './ui';
 
-type Counts = { pending: number; toShip: number; shipped: number; noCode: number; returns: number };
+type Counts = { tickets: number; pending: number; toShip: number; shipped: number; noCode: number; returns: number };
 type NavItem = { href: string; label: string; Icon: LucideIcon; hint: string; badge?: keyof Counts };
 
 const GROUPS: { title: string; items: NavItem[] }[] = [
@@ -19,6 +19,7 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
       { href: '/admin/pedidos', label: 'Pedidos', Icon: ShoppingBag, hint: 'Status, cliente e pagamento', badge: 'toShip' },
       { href: '/admin/rastreio', label: 'Rastreio', Icon: Route, hint: 'Códigos e movimentações', badge: 'noCode' },
       { href: '/admin/trocas', label: 'Trocas', Icon: Undo2, hint: 'Devoluções e reembolsos', badge: 'returns' },
+      { href: '/admin/atendimento', label: 'Atendimento', Icon: Headset, hint: 'Conversas do SAC', badge: 'tickets' },
     ],
   },
   {
@@ -53,14 +54,17 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const [counts, setCounts] = useState<Counts | null>(null);
   const [store, setStore] = useState('AchadinhoShow');
 
-  // contadores do menu: recarrega a cada troca de tela
+  // contadores do menu: recarrega a cada troca de tela e de tempos em tempos
   useEffect(() => {
     let alive = true;
-    fetch('/api/admin/summary', { cache: 'no-store' })
+    const load = () => fetch('/api/admin/summary', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => { if (alive && j?.ok) { setCounts(j.counts); if (j.store) setStore(j.store); } })
       .catch(() => {});
-    return () => { alive = false; };
+    load();
+    const t = setInterval(() => { if (!document.hidden) load(); }, 45_000);
+    window.addEventListener('painel-contadores', load);
+    return () => { alive = false; clearInterval(t); window.removeEventListener('painel-contadores', load); };
   }, [path]);
 
   useEffect(() => { setDrawer(false); setBell(false); }, [path]);
@@ -83,12 +87,13 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const alerts = counts
     ? [
         counts.toShip > 0 && { href: '/admin/pedidos?status=paid', Icon: Package, tone: 'text-emerald-600 bg-emerald-50', title: `${counts.toShip} ${counts.toShip === 1 ? 'pedido pago' : 'pedidos pagos'} para enviar`, desc: 'Poste e informe o código de rastreio.' },
+        counts.tickets > 0 && { href: '/admin/atendimento', Icon: Headset, tone: 'text-violet-600 bg-violet-50', title: `${counts.tickets} ${counts.tickets === 1 ? 'mensagem nova' : 'mensagens novas'} no SAC`, desc: 'O cliente está esperando resposta.' },
         counts.returns > 0 && { href: '/admin/trocas', Icon: Undo2, tone: 'text-rose-600 bg-rose-50', title: `${counts.returns} ${counts.returns === 1 ? 'troca ou devolução aberta' : 'trocas ou devoluções abertas'}`, desc: 'O cliente está esperando resposta.' },
         counts.noCode > 0 && { href: '/admin/rastreio', Icon: PackageSearch, tone: 'text-blue-600 bg-blue-50', title: `${counts.noCode} sem código de rastreio`, desc: 'O cliente ainda não consegue acompanhar.' },
         counts.pending > 0 && { href: '/admin/pedidos?status=pix_pending', Icon: Clock, tone: 'text-amber-600 bg-amber-50', title: `${counts.pending} aguardando pagamento`, desc: 'Confirme quando o valor cair.' },
       ].filter(Boolean) as { href: string; Icon: LucideIcon; tone: string; title: string; desc: string }[]
     : [];
-  const urgent = (counts?.toShip ?? 0) + (counts?.noCode ?? 0) + (counts?.returns ?? 0);
+  const urgent = (counts?.toShip ?? 0) + (counts?.noCode ?? 0) + (counts?.returns ?? 0) + (counts?.tickets ?? 0);
 
   const sidebar = (
     <div className="flex flex-col h-full bg-[#0b1120] text-slate-300">

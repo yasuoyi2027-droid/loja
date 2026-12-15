@@ -3,6 +3,8 @@ import type { Metadata, Viewport } from 'next';
 import { getConfig } from '@/lib/page-data';
 import { carrierMark } from '@/lib/carrier-mark';
 import { CarrierFooter, CarrierHeader } from '@/components/carrier/chrome';
+import { Sac } from '@/components/carrier/sac';
+import { carrierFaq } from '@/lib/carrier-faq';
 
 export const dynamic = 'force-dynamic';
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#071a35' };
@@ -26,6 +28,7 @@ export default async function CarrierLayout({ children }: { children: React.Reac
       <CarrierHeader name={cfg.carrier.name} />
       <div className="flex-1">{children}</div>
       <CarrierFooter name={cfg.carrier.name} cnpj={cfg.carrier.cnpj} address={cfg.carrier.address} />
+      <Sac name={cfg.carrier.name} faq={carrierFaq(cfg.carrier.totalDays)} />
     </div>
   );
 }

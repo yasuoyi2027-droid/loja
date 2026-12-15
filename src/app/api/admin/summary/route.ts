@@ -3,6 +3,7 @@ import { isAdmin } from '@/lib/auth';
 import { DB } from '@/lib/db';
 import { runJobsIfDue } from '@/lib/jobs';
 import { isOpenReturn } from '@/lib/returns';
+import { Tickets } from '@/lib/tickets';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -11,12 +12,13 @@ export const maxDuration = 60;
 export async function GET() {
   if (!(await isAdmin())) return NextResponse.json({ ok: false, error: 'não autorizado' }, { status: 401 });
   after(runJobsIfDue);
-  const [orders, cfg] = await Promise.all([DB.orders.list(), DB.config.get()]);
+  const [orders, cfg, tickets] = await Promise.all([DB.orders.list(), DB.config.get(), Tickets.unread()]);
   const count = (s: string) => orders.filter((o) => o.status === s).length;
   return NextResponse.json({
     ok: true,
     store: cfg.store.name,
     counts: {
+      tickets,
       pending: count('pix_pending'),
       toShip: count('paid'),
       shipped: count('shipped'),
