@@ -1,0 +1,190 @@
+'use client';
+// Pixels do Meta e do TikTok.
+// - A configuração (IDs e eventos ligados) vem de /api/config.
+// - Cada evento sai uma única vez por plataforma, com o nome que a plataforma espera.
+// - Tudo o que é disparado fica registrado em window.__asPixelLog para o modo de teste (?pixel_debug=1).
+
+export type PixelEvent = 'PageView' | 'ViewContent' | 'AddToCart' | 'InitiateCheckout' | 'AddPaymentInfo' | 'Purchase';
+
+type PixelConfig = { metaId?: string; tiktokId?: string; events: Record<string, boolean> };
+
+export type PixelLogEntry = {
+  id: number;
+  at: number;
+  event: PixelEvent;
+  data: Record<string, unknown>;
+  /** 'sent' enviado · 'off' evento desligado no painel · 'none' pixel não configurado */
+  meta: 'sent' | 'off' | 'none';
+  tiktok: 'sent' | 'off' | 'none';
+  note?: string;
+};
+
+/** Nome do evento no TikTok quando é diferente do Meta. */
+const TIKTOK_NAME: Partial<Record<PixelEvent, string>> = { Purchase: 'CompletePayment' };
+
+let configPromise: Promise<PixelConfig> | null = null;
+let bootPromise: Promise<PixelConfig> | null = null;
+let seq = 0;
+const recent = new Map<string, number>();
+
+const isMetaId = (v?: string) => !!v && /^\d{8,20}$/.test(v);
+const isTiktokId = (v?: string) => !!v && /^[A-Za-z0-9]{10,40}$/.test(v);
+
+export function loadPixelConfig(): Promise<PixelConfig> {
+  if (!configPromise) {
+    configPromise = fetch('/api/config', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((j) => ({ metaId: j?.pixel?.metaId || '', tiktokId: j?.pixel?.tiktokId || '', events: j?.pixel?.events ?? {} }))
+      .catch(() => ({ events: {} }));
+  }
+  return configPromise;
+}
+
+function loadMeta(id: string) {
+  const w = window as any;
+  if (w.fbq) return;
+  const n: any = function () {
+     
+    n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments);
+  };
+  if (!w._fbq) w._fbq = n;
+  n.push = n;
+  n.loaded = true;
+  n.version = '2.0';
+  n.queue = [];
+  // a loja avisa cada troca de página por conta própria (ver PixelBoot); sem isto o Meta contaria em dobro
+  n.disablePushState = true;
+  w.fbq = n;
+  const s = document.createElement('script');
+  s.async = true;
+  s.src = 'https://connect.facebook.net/en_US/fbevents.js';
+  document.head.appendChild(s);
+  w.fbq('init', id);
+}
+
+function loadTiktok(id: string) {
+  const w = window as any;
+  if (w.ttq) return;
+  const ttq: any = (w.ttq = []);
+  w.TiktokAnalyticsObject = 'ttq';
+  ttq.methods = ['page', 'track', 'identify', 'instances', 'debug', 'on', 'off', 'once', 'ready', 'alias', 'group', 'enableCookie', 'disableCookie'];
+  ttq.setAndDefer = function (t: any, e: string) {
+    t[e] = function () {
+       
+      t.push([e].concat(Array.prototype.slice.call(arguments, 0)));
+    };
+  };
+  for (const m of ttq.methods) ttq.setAndDefer(ttq, m);
+  const src = 'https://analytics.tiktok.com/i18n/pixel/events.js';
+  ttq._i = ttq._i || {};
+  ttq._i[id] = [];
+  ttq._i[id]._u = src;
+  ttq._t = ttq._t || {};
+  ttq._t[id] = +new Date();
+  const s = document.createElement('script');
+  s.async = true;
+  s.src = `${src}?sdkid=${encodeURIComponent(id)}&lib=ttq`;
+  document.head.appendChild(s);
+}
+
+const OPT_OUT = 'as-pixel-off';
+/** O cliente desligou a medição neste aparelho (botão em /privacidade)? */
+export const pixelOptedOut = () => { try { return localStorage.getItem(OPT_OUT) === '1'; } catch { return false; } };
+export const setPixelOptOut = (off: boolean) => { try { if (off) localStorage.setItem(OPT_OUT, '1'); else localStorage.removeItem(OPT_OUT); } catch {} };
+
+/** Carrega os scripts dos pixels configurados (uma vez por visita). */
+export function initPixels(): Promise<PixelConfig> {
+  if (!bootPromise) {
+    bootPromise = loadPixelConfig().then((cfg) => {
+      if (pixelOptedOut()) return { events: {} };
+      if (isMetaId(cfg.metaId)) loadMeta(cfg.metaId!);
+      if (isTiktokId(cfg.tiktokId)) loadTiktok(cfg.tiktokId!);
+      return cfg;
+    });
+  }
+  return bootPromise;
+}
+
+function log(entry: Omit<PixelLogEntry, 'id' | 'at'>) {
+  const w = window as any;
+  const full: PixelLogEntry = { id: ++seq, at: Date.now(), ...entry };
+  (w.__asPixelLog = w.__asPixelLog || []).push(full);
+  if (w.__asPixelLog.length > 60) w.__asPixelLog.shift();
+  window.dispatchEvent(new CustomEvent('as-pixel', { detail: full }));
+}
+
+/**
+ * Dispara um evento nos pixels configurados.
+ * `eventId` identifica o evento (ex.: número do pedido) e evita contagem em dobro no Meta.
+ */
+export async function track(event: PixelEvent, data: Record<string, unknown> = {}, opts: { eventId?: string; note?: string } = {}) {
+  if (typeof window === 'undefined') return;
+  // o mesmo evento, com os mesmos dados, em menos de 1 s é repetição (ex.: componente montado duas vezes): conta uma vez só
+  const sig = event + (event === 'PageView' ? window.location.pathname : '') + JSON.stringify(data);
+  const now = Date.now();
+  if (now - (recent.get(sig) ?? 0) < 1000) return;
+  recent.set(sig, now);
+  if (recent.size > 40) recent.clear();
+  const cfg = await initPixels();
+  const w = window as any;
+  const enabled = cfg.events[event] !== false;
+  const hasMeta = isMetaId(cfg.metaId) && !!w.fbq;
+  const hasTiktok = isTiktokId(cfg.tiktokId) && !!w.ttq;
+
+  if (enabled) {
+    try {
+      if (hasMeta) {
+        if (opts.eventId) w.fbq('track', event, data, { eventID: opts.eventId });
+        else w.fbq('track', event, data);
+      }
+      if (hasTiktok) {
+        if (event === 'PageView') w.ttq.page();
+        else {
+          const { content_ids, ...rest } = data as { content_ids?: string[] } & Record<string, unknown>;
+          const payload: Record<string, unknown> = { ...rest };
+          if (content_ids?.length) payload.contents = content_ids.map((id) => ({ content_id: id, content_type: 'product' }));
+          w.ttq.track(TIKTOK_NAME[event] ?? event, payload, opts.eventId ? { event_id: opts.eventId } : undefined);
+        }
+      }
+    } catch {
+      // um bloqueador de anúncios não pode derrubar a loja
+    }
+  }
+
+  log({
+    event,
+    data,
+    meta: !isMetaId(cfg.metaId) ? 'none' : enabled ? 'sent' : 'off',
+    tiktok: !isTiktokId(cfg.tiktokId) ? 'none' : enabled ? 'sent' : 'off',
+    note: opts.note,
+  });
+}
+
+const purchaseKey = (orderId: string) => `as-purchase-${orderId}`;
+
+/** Purchase de um pedido: no máximo uma vez por pedido neste navegador. */
+export async function trackPurchase(order: { id: string; total: number; units?: number; contentIds?: string[] }, note?: string) {
+  try {
+    if (localStorage.getItem(purchaseKey(order.id))) return;
+    localStorage.setItem(purchaseKey(order.id), '1');
+  } catch {}
+  await track(
+    'Purchase',
+    { value: order.total, currency: 'BRL', order_id: order.id, ...(order.units ? { num_items: order.units } : {}), ...(order.contentIds?.length ? { content_ids: order.contentIds, content_type: 'product' } : {}) },
+    { eventId: `purchase-${order.id}`, note },
+  );
+}
+
+/** Pedido registrado no checkout (Pix ou cartão), antes de o pagamento ser confirmado. */
+export async function onOrderPlaced(o: { orderId: string; method: 'pix' | 'card'; value: number; units: number; contentIds: string[] }) {
+  const cfg = await initPixels();
+  await track(
+    'AddPaymentInfo',
+    { value: o.value, currency: 'BRL', content_ids: o.contentIds, content_type: 'product', num_items: o.units, payment_method: o.method },
+    { eventId: `api-${o.orderId}` },
+  );
+  // opção do lojista: contar a compra já no Pix gerado (ver aviso em /admin/pixels)
+  if (o.method === 'pix' && cfg.events.PurchaseOnPixGenerated) {
+    await trackPurchase({ id: o.orderId, total: o.value, units: o.units, contentIds: o.contentIds }, 'Pix gerado, ainda não pago');
+  }
+}

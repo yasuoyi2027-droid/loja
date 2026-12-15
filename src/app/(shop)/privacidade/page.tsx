@@ -1,0 +1,52 @@
+import { LegalPage, Sec } from '@/components/LegalPage';
+import { PixelOptOut } from '@/components/PixelOptOut';
+import { DB } from '@/lib/db';
+import { fmtCnpj } from '@/lib/validators';
+
+export const metadata = { title: 'Política de privacidade' };
+
+export default function Privacidade() {
+  const { store, carrier } = DB.config.get();
+  const who = store.companyName || store.name;
+  return (
+    <LegalPage title="Política de privacidade" updated="15/12/2026">
+      <Sec t="Quem cuida dos seus dados">
+        <p>
+          <b>{who}</b>{store.cnpj && <>, CNPJ {fmtCnpj(store.cnpj)}</>}{store.companyAddress && <>, {store.companyAddress}</>}, é responsável pelos dados pessoais tratados neste site,
+          conforme a Lei Geral de Proteção de Dados (Lei 13.709/2018).
+        </p>
+      </Sec>
+      <Sec t="O que coletamos e para quê">
+        <ul>
+          <li><b>Nome, telefone, e-mail, CPF e endereço:</b> para registrar o pedido, cobrar, emitir documento fiscal, entregar e avisar sobre o andamento.</li>
+          <li><b>Dados do pedido:</b> itens, valores, forma de pagamento e mensagem deixada para a loja.</li>
+          <li><b>Pedidos de troca e devolução:</b> o motivo informado, para resolver a solicitação.</li>
+          <li><b>Endereço IP:</b> usado por pouco tempo para impedir abuso do site.</li>
+          <li><b>Navegação:</b> páginas vistas e etapas da compra, quando os pixels de anúncio estão ligados.</li>
+        </ul>
+        <p>O carrinho e o endereço que você digita ficam guardados no seu próprio aparelho até você finalizar o pedido.</p>
+      </Sec>
+      <Sec t="Com quem compartilhamos">
+        <ul>
+          <li><b>Empresa de pagamento,</b> para processar o Pix ou o cartão.</li>
+          <li><b>{carrier.name}</b> e parceiros de entrega, com nome, endereço e telefone.</li>
+          <li><b>Serviço de envio de e-mails,</b> para as mensagens do pedido.</li>
+          <li><b>Meta e TikTok,</b> quando os pixels estão ligados, para medir o resultado dos anúncios.</li>
+          <li><b>Autoridades,</b> quando a lei obrigar.</li>
+        </ul>
+        <p>Alguns desses serviços guardam dados fora do Brasil. Não vendemos seus dados.</p>
+      </Sec>
+      <Sec t="Pixels de anúncio" id="pixels">
+        <p>Os pixels usam cookies para saber se uma compra veio de um anúncio. Você pode desligar neste aparelho sem perder nenhuma função da loja.</p>
+        <PixelOptOut />
+      </Sec>
+      <Sec t="Por quanto tempo guardamos">
+        <p>Os dados do pedido ficam guardados pelo prazo exigido pelas leis fiscais e de defesa do consumidor. Depois disso são apagados ou deixam de identificar você.</p>
+      </Sec>
+      <Sec t="Seus direitos">
+        <p>Você pode pedir para confirmar, acessar, corrigir, levar ou apagar seus dados, e para retirar um consentimento. O que a lei manda guardar, como o registro da venda, não pode ser apagado antes do prazo.</p>
+        {store.supportEmail && <p>Fale com a gente em <a href={`mailto:${store.supportEmail}`}>{store.supportEmail}</a>. Você também pode reclamar à Autoridade Nacional de Proteção de Dados (ANPD).</p>}
+      </Sec>
+    </LegalPage>
+  );
+}

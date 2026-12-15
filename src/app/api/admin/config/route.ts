@@ -1,0 +1,139 @@
+import { NextResponse } from 'next/server';
+import { DB, type Config } from '@/lib/db';
+import { auditHere, isAdmin } from '@/lib/auth';
+import { cleanCnpj, onlyDigits, validCnpj, validEmail } from '@/lib/validators';
+
+export const dynamic = 'force-dynamic';
+
+// Chaves secretas nunca voltam inteiras para o navegador: só os 4 últimos caracteres, para conferência.
+const mask = (v?: string) => (v ? '••••••••••••' + (v.length >= 12 ? v.slice(-4) : '') : '');
+const publicView = (c: Config) => ({
+  ...c,
+  gateway: { ...c.gateway, secretKey: mask(c.gateway.secretKey), webhookSecret: mask(c.gateway.webhookSecret) },
+  email: { ...c.email, resendApiKey: mask(c.email.resendApiKey) },
+  carrier: { ...c.carrier, apiKey: mask(c.carrier.apiKey), inboundKeyHash: undefined },
+});
+
+class Invalid extends Error {}
+const text = (v: unknown, max: number) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
+const bool = (v: unknown) => v === true;
+const int = (v: unknown, min: number, max: number, label: string) => {
+  const n = Number(v);
+  if (!Number.isInteger(n) || n < min || n > max) throw new Invalid(`${label}: use um número de ${min} a ${max}.`);
+  return n;
+};
+/** Valor mascarado sem alteração mantém a chave atual; chave nova precisa vir inteira. */
+const secret = (v: unknown, current: string | undefined, label: string) => {
+  const s = text(v, 400);
+  if (s === mask(current)) return current ?? '';
+  if (s.includes('•')) throw new Invalid(`${label}: apague o campo inteiro e cole a chave nova.`);
+  return s;
+};
+const url = (v: unknown, label: string) => {
+  const s = text(v, 300).replace(/\/+$/, '');
+  if (!s) return '';
+  try { const u = new URL(s); if (u.protocol !== 'https:' && u.protocol !== 'http:') throw 0; return s; } catch { throw new Invalid(`${label}: use o endereço completo, começando com https://`); }
+};
+
+/** Código da IronPay. Aceita o link de checkout inteiro: o código é o final dele. */
+const hashCode = (v: unknown, label: string) => {
+  const s = text(v, 300).replace(/[?#].*$/, '').replace(/\/+$/, '').split('/').pop() ?? '';
+  if (s && !/^[\w-]{3,60}$/.test(s)) throw new Invalid(`${label}: cole só o código ou o link da oferta.`);
+  return s;
+};
+
+function clean(body: any, cur: Config) {
+  const out: { [K in keyof Config]?: Partial<Config[K]> } = {};
+  const changedSecrets: string[] = [];
+  const track = (label: string, next: string, prev?: string) => { if (next !== (prev ?? '')) changedSecrets.push(label); return next; };
+
+  if (body.pixel) {
+    // os IDs entram no endereço dos scripts dos pixels: só aceita o formato de cada plataforma
+    const metaId = text(body.pixel.metaId, 40);
+    const tiktokId = text(body.pixel.tiktokId, 60).toUpperCase();
+    if (metaId && !/^\d{8,20}$/.test(metaId)) throw new Invalid('ID do Meta Pixel inválido: use só os números do pixel.');
+    if (tiktokId && !/^[A-Z0-9]{10,40}$/.test(tiktokId)) throw new Invalid('ID do TikTok Pixel inválido: use só letras e números.');
+    const events: Record<string, boolean> = {};
+    for (const k of Object.keys(cur.pixel.events)) events[k] = bool(body.pixel.events?.[k]);
+    out.pixel = { metaId, tiktokId, events };
+  }
+  if (body.gateway) {
+    const g = body.gateway;
+    const provider = ['ironpay', 'mercadopago', 'pagarme', 'asaas', 'maree', 'custom'].includes(g.provider) ? g.provider : cur.gateway.provider;
+    if (!bool(g.pixEnabled) && !bool(g.cardEnabled)) throw new Invalid('Deixe pelo menos um método de pagamento ativo.');
+    out.gateway = {
+      provider, offerHash: hashCode(g.offerHash, 'Código da oferta'), productHash: hashCode(g.productHash, 'Código do produto'), publicKey: text(g.publicKey, 400), pixEnabled: bool(g.pixEnabled), cardEnabled: bool(g.cardEnabled),
+      secretKey: track('chave do gateway', secret(g.secretKey, cur.gateway.secretKey, 'Chave secreta'), cur.gateway.secretKey),
+      webhookSecret: track('segredo do webhook', secret(g.webhookSecret, cur.gateway.webhookSecret, 'Segredo do webhook'), cur.gateway.webhookSecret),
+    };
+    const wh = out.gateway.webhookSecret;
+    if (wh && wh !== cur.gateway.webhookSecret && wh.length < 16) throw new Invalid('Segredo do webhook: use pelo menos 16 caracteres.');
+  }
+  if (body.email) {
+    const e = body.email;
+    const fromEmail = text(e.fromEmail, 160).toLowerCase();
+    const notifyEmail = text(e.notifyEmail, 160).toLowerCase();
+    if (fromEmail && !validEmail(fromEmail)) throw new Invalid('E-mail do remetente inválido.');
+    if (notifyEmail && !validEmail(notifyEmail)) throw new Invalid('E-mail para avisos de venda inválido.');
+    const t = e.templates ?? {};
+    out.email = {
+      resendApiKey: track('chave do Resend', secret(e.resendApiKey, cur.email.resendApiKey, 'API key'), cur.email.resendApiKey),
+      fromEmail, notifyEmail, fromName: text(e.fromName, 80).replace(/[<>"]/g, ''),
+      templates: { received: bool(t.received), reminder: bool(t.reminder), paid: bool(t.paid), shipped: bool(t.shipped), delivered: bool(t.delivered), newSale: bool(t.newSale) },
+    };
+  }
+  if (body.carrier) {
+    const c = body.carrier;
+    const name = text(c.name, 60);
+    if (!name) throw new Invalid('Informe o nome da transportadora.');
+    const cnpj = cleanCnpj(c.cnpj);
+    if (cnpj && !validCnpj(cnpj)) throw new Invalid('CNPJ da transportadora inválido. Confira os números.');
+    const phone = onlyDigits(c.phone);
+    if (phone && phone.length !== 10 && phone.length !== 11) throw new Invalid('Telefone da transportadora: use DDD + número. Ex.: 11987654321');
+    out.carrier = {
+      name, cnpj, phone, address: text(c.address, 200), baseUrl: url(c.baseUrl, 'URL base da API'), totalDays: int(c.totalDays, 1, 180, 'Prazo máximo de entrega'),
+      apiKey: track('chave da transportadora', secret(c.apiKey, cur.carrier.apiKey, 'Chave da API'), cur.carrier.apiKey),
+    };
+  }
+  if (body.store) {
+    const s = body.store;
+    const name = text(s.name, 60);
+    if (!name) throw new Invalid('Informe o nome da loja.');
+    const supportEmail = text(s.supportEmail, 160).toLowerCase();
+    if (supportEmail && !validEmail(supportEmail)) throw new Invalid('E-mail do suporte inválido.');
+    const wa = onlyDigits(s.supportWhatsapp).slice(0, 15);
+    if (wa && wa.length < 12) throw new Invalid('WhatsApp: use DDI + DDD + número. Ex.: 5511987654321');
+    const cnpj = cleanCnpj(s.cnpj);
+    if (cnpj && !validCnpj(cnpj)) throw new Invalid('CNPJ inválido. Confira os números.');
+    const campaignEnds = text(s.campaignEnds, 10);
+    if (campaignEnds && !/^\d{4}-\d{2}-\d{2}$/.test(campaignEnds)) throw new Invalid('Data de fim da campanha inválida.');
+    out.store = {
+      name, supportEmail, supportWhatsapp: wa, promoText: text(s.promoText, 200), siteUrl: url(s.siteUrl, 'Endereço do site'),
+      campaignName: text(s.campaignName, 30), campaignEnds, cnpj, companyName: text(s.companyName, 120), companyAddress: text(s.companyAddress, 200),
+      expireDays: int(s.expireDays, 0, 60, 'Cancelar pedido não pago'), reminderHours: int(s.reminderHours, 0, 47, 'Lembrete de pagamento'),
+    };
+  }
+  return { out, changedSecrets };
+}
+
+export async function GET() {
+  if (!(await isAdmin())) return NextResponse.json({ ok: false, error: 'não autorizado' }, { status: 401 });
+  return NextResponse.json(publicView(DB.config.get()));
+}
+
+export async function POST(req: Request) {
+  if (!(await isAdmin())) return NextResponse.json({ ok: false, error: 'não autorizado' }, { status: 401 });
+  const body = await req.json().catch(() => null);
+  if (!body || typeof body !== 'object') return NextResponse.json({ ok: false, error: 'requisição inválida' }, { status: 400 });
+  try {
+    const { out, changedSecrets } = clean(body, DB.config.get());
+    const next = DB.config.patch(out);
+    const names: Record<string, string> = { pixel: 'pixels', gateway: 'pagamento', email: 'e-mails', carrier: 'transportadora', store: 'loja' };
+    await auditHere('config', Object.keys(out).map((k) => names[k]).join(', '));
+    for (const c of changedSecrets) await auditHere('secret', c);
+    return NextResponse.json({ ok: true, config: publicView(next) });
+  } catch (e) {
+    if (e instanceof Invalid) return NextResponse.json({ ok: false, error: e.message }, { status: 400 });
+    throw e;
+  }
+}

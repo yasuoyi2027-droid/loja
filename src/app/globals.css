@@ -1,0 +1,41 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html, body { background:#fff; color:#222; -webkit-tap-highlight-color: transparent; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+* { box-sizing: border-box; }
+.no-scrollbar::-webkit-scrollbar { display:none; }
+.no-scrollbar { -ms-overflow-style:none; scrollbar-width:none; }
+
+.mobile-shell { max-width: 480px; margin: 0 auto; background:#fff; min-height: 100svh; position:relative; }
+.safe-bottom { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
+
+.btn-brand { background:#EE4D2D; color:#fff; font-weight:700; border-radius:3px; }
+.btn-brand:active { background:#D73211; }
+
+.chip { border:1px solid #eee; border-radius:4px; padding:8px 12px; background:#f6f6f6; font-size:13px; }
+.chip.active { border-color:#EE4D2D; color:#EE4D2D; background:#fff; }
+.chip.disabled { color:#bbb; background:#f2f2f2; }
+
+.price-red { color:#EE4D2D; }
+
+.hairline { border-bottom:1px solid #f0f0f0; }
+
+.pulse-live { animation: live 1.2s ease-in-out infinite; }
+@keyframes live { 0%,100%{opacity:1} 50%{opacity:.55} }
+
+.marquee { display:flex; gap:48px; white-space:nowrap; animation: marquee 22s linear infinite; }
+@keyframes marquee { from{transform:translateX(0)} to{transform:translateX(-50%)} }
+
+/* Painel administrativo */
+.admin-root { font-family: 'Inter Variable', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-feature-settings: 'cv11', 'ss01'; -webkit-font-smoothing: antialiased; color:#0f172a; }
+.admin-root ::selection { background: rgba(238,77,45,.18); }
+
+/* Site da transportadora (identidade própria, separada da loja) */
+.carrier-root { font-family: 'Inter Variable', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-feature-settings: 'cv11', 'ss01'; -webkit-font-smoothing: antialiased; color:#0b1b33; background:#f4f6fa; min-height:100svh; display:flex; flex-direction:column; }
+.carrier-root ::selection { background: rgba(18,87,224,.18); }
+.carrier-hero { background:
+  radial-gradient(900px 420px at 85% -10%, rgba(18,87,224,.55), transparent 60%),
+  radial-gradient(700px 380px at 0% 110%, rgba(18,87,224,.28), transparent 60%),
+  #071a35; }

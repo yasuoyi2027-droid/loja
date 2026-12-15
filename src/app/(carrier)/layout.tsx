@@ -1,0 +1,31 @@
+import '@fontsource-variable/inter';
+import type { Metadata, Viewport } from 'next';
+import { DB } from '@/lib/db';
+import { carrierMark } from '@/components/carrier/brand';
+import { CarrierFooter, CarrierHeader } from '@/components/carrier/chrome';
+
+export const dynamic = 'force-dynamic';
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#071a35' };
+
+export function generateMetadata(): Metadata {
+  const { name } = DB.config.get().carrier;
+  const mark = carrierMark(name);
+  const icon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#1257e0"/><text x="33" y="42" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="${mark.length > 2 ? 22 : 28}" font-weight="900" font-style="italic" fill="#fff">${mark}</text></svg>`;
+  return {
+    title: { default: `${name} — Rastreamento de encomendas`, template: `%s — ${name}` },
+    description: `Rastreie sua encomenda na ${name}: cada movimentação com data, hora e local.`,
+    icons: { icon: `data:image/svg+xml,${encodeURIComponent(icon)}` },
+  };
+}
+
+// Site da transportadora: cabeçalho, rodapé e identidade próprios, fora do layout da loja.
+export default function CarrierLayout({ children }: { children: React.ReactNode }) {
+  const cfg = DB.config.get();
+  return (
+    <div className="carrier-root">
+      <CarrierHeader name={cfg.carrier.name} />
+      <div className="flex-1">{children}</div>
+      <CarrierFooter name={cfg.carrier.name} store={cfg.store.name} cnpj={cfg.carrier.cnpj} address={cfg.carrier.address} />
+    </div>
+  );
+}
