@@ -1,4 +1,5 @@
 'use client';
+import { pixCheaper, priceNote } from '@/data/products';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useCatalog } from './ShopContext';
@@ -60,10 +61,10 @@ export function VariantSheet() {
           </div>
           <div className="flex-1 pt-1">
             <div className="text-[24px] font-extrabold text-brand leading-none">{brl(PRODUCT.pricePix)}</div>
-            <div className="text-[12px] text-ink-soft mt-1">no Pix com cupom</div>
-            <div className="text-[11px] text-ink-faint mt-1 leading-tight">
-              ou {brl(PRODUCT.priceOthers)} em outros métodos de pagamento
-            </div>
+            <div className="text-[12px] text-ink-soft mt-1">{priceNote(PRODUCT)}</div>
+            {pixCheaper(PRODUCT) && (
+              <div className="text-[11px] text-ink-faint mt-1 leading-tight">ou {brl(PRODUCT.priceOthers)} em outros métodos de pagamento</div>
+            )}
             <div className="text-[12px] text-ink mt-2">
               Selecionado: <span className="font-semibold">{variant.name}</span>
             </div>

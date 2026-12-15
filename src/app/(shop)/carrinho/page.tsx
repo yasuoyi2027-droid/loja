@@ -8,10 +8,10 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { priceOrder, brl, MAX_QTY_PER_LINE } from '@/lib/pricing';
 import { useShop } from '@/components/ShopContext';
-import { sumCoupons } from '@/data/products';
+import { pixCheaper, priceNote, sumCoupons } from '@/data/products';
 
 export default function CarrinhoPage() {
-  const { catalog: PRODUCT, campaign, storeName } = useShop();
+  const { catalog: PRODUCT, storeName } = useShop();
   const items = useCart((s) => s.items);
   const setQty = useCart((s) => s.setQty);
   const remove = useCart((s) => s.removeItem);
@@ -93,7 +93,7 @@ export default function CarrinhoPage() {
                     <div>
                       <span className="text-brand font-bold text-[15px]">{brl(PRODUCT.pricePix)}</span>{' '}
                       <span className="line-through text-[11px] text-ink-faint">{brl(PRODUCT.priceFrom)}</span>
-                      <div className="text-[10px] text-ink-faint">no Pix com cupom</div>
+                      <div className="text-[10px] text-ink-faint">{priceNote(PRODUCT)}</div>
                     </div>
                     {editing || stockOf(i.variantSku) <= 0 ? (
                       <button onClick={() => remove(i.variantSku)} className="text-[12px] text-brand border border-brand rounded px-3 py-1">Remover</button>
@@ -110,9 +110,10 @@ export default function CarrinhoPage() {
             ))}
           </div>
 
+          {PRODUCT.coupons.length > 0 && (
           <button onClick={() => setCouponOpen(true)} className="w-full border border-gray-100 rounded-lg bg-white text-left">
             <div className="p-3 flex items-center gap-2 text-brand text-[13px]">
-              <I.Ticket className="w-5 h-5" /> Cupons {campaign} aplicados no Pix · ver cupons <I.Chevron className="w-3 h-3 ml-auto" />
+              <I.Ticket className="w-5 h-5" /> Cupons aplicados · ver cupons <I.Chevron className="w-3 h-3 ml-auto" />
             </div>
             {frete > 0 && (
               <div className="p-3 border-t flex items-center gap-2 text-[13px] text-ink">
@@ -120,6 +121,7 @@ export default function CarrinhoPage() {
               </div>
             )}
           </button>
+          )}
         </div>
 
         <div className="fixed bottom-0 left-0 right-0 bg-white border-t z-20">
@@ -129,7 +131,7 @@ export default function CarrinhoPage() {
             </label>
             <div className="ml-auto text-right mr-3">
               <div className="text-brand font-extrabold text-[18px] leading-tight">{brl(pix?.itemsTotal ?? 0)}</div>
-              <div className="text-[10px] text-ink-faint">{pix ? 'no Pix · frete no checkout' : 'Selecione um item'}</div>
+              <div className="text-[10px] text-ink-faint">{pix ? `${pixCheaper(PRODUCT) ? 'no Pix · ' : ''}frete no checkout` : 'Selecione um item'}</div>
             </div>
             <button
               disabled={selItems.length === 0 || !!problem}

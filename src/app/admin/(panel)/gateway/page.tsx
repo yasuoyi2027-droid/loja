@@ -26,7 +26,7 @@ export default function GatewayPage() {
   if (!cfg) return <Loading error={error} retry={reload} />;
   const g = cfg.gateway;
   const iron = g.provider === 'ironpay';
-  const ready = iron && !!g.secretKey && !!g.offerHash && !!g.productHash && !dirty;
+  const ready = iron && !!g.secretKey && !dirty;
   const webhookUrl = `${cfg.store.siteUrl || origin}/api/webhook/pix`;
 
   async function onSave() {
@@ -64,7 +64,7 @@ export default function GatewayPage() {
         {ready ? (
           <Notice tone="ok" title="O checkout cobra pela IronPay">O Pix sai com QR Code e copia e cola, o cartão é cobrado à vista e o pedido vira “Pago” sozinho.</Notice>
         ) : iron ? (
-          <Notice tone="warn" title={dirty ? 'Salve para aplicar' : 'Falta completar a IronPay'}>A IronPay só aceita cobrança ligada a um produto e a uma oferta da sua conta. Preencha o token e os dois códigos. Até lá, o pedido entra como “Aguardando pagamento” e o cliente é orientado a falar com o suporte.</Notice>
+          <Notice tone="warn" title={dirty ? 'Salve para aplicar' : 'Falta o token da IronPay'}>Cole o token da API e salve. Até lá, o pedido entra como “Aguardando pagamento” e o cliente é orientado a falar com o suporte.</Notice>
         ) : (
           <Notice tone="warn" title="Este provedor não tem cobrança automática na loja">
           Hoje o pedido entra como “Aguardando pagamento” e o cliente é orientado a falar com o suporte.
@@ -77,8 +77,8 @@ export default function GatewayPage() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
         <Card title="Métodos aceitos no checkout" desc="O cliente só vê os métodos ligados." icon={Wallet}>
           <div className="divide-y divide-slate-100 -my-1">
-            <Toggle icon={QrCode} label="Pix" desc="Preço com cupom e desconto Pix." checked={!!g.pixEnabled} onChange={(v) => patch('gateway', { pixEnabled: v })} />
-            <Toggle icon={CreditCard} label="Cartão de crédito" desc="Preço cheio, sem os cupons de desconto." checked={!!g.cardEnabled} onChange={(v) => patch('gateway', { cardEnabled: v })} />
+            <Toggle icon={QrCode} label="Pix" desc="QR Code e copia e cola na hora." checked={!!g.pixEnabled} onChange={(v) => patch('gateway', { pixEnabled: v })} />
+            <Toggle icon={CreditCard} label="Cartão de crédito" desc="À vista, pago na própria loja." checked={!!g.cardEnabled} onChange={(v) => patch('gateway', { cardEnabled: v })} />
           </div>
         </Card>
 
@@ -90,7 +90,10 @@ export default function GatewayPage() {
             {!iron && <Field label="Chave pública" value={g.publicKey} onChange={(v) => patch('gateway', { publicKey: v.trim() })} mono />}
             <Field label={iron ? 'Token da API' : 'Chave secreta / access token'} type="password" value={g.secretKey} onChange={(v) => patch('gateway', { secretKey: v.trim() })} hint="Para trocar, apague o campo e cole a nova." />
             {iron && (
-              <>
+              <details className="rounded-xl border border-slate-200" open={!!(g.productHash || g.offerHash) || undefined}>
+                <summary className="cursor-pointer px-3.5 py-3 text-[13.5px] font-medium text-slate-700">Códigos de produto e oferta (opcional)</summary>
+                <div className="space-y-4 px-3.5 pb-3.5">
+                <p className="text-[13px] text-slate-500 leading-snug">Deixe em branco para cobrar só com o token. Preencha apenas se a IronPay recusar a cobrança pedindo esses códigos.</p>
                 <Field label="Código do produto" value={g.productHash} onChange={(v) => patch('gateway', { productHash: v.trim() })} mono hint="O “hash” do produto cadastrado na IronPay." />
                 <Field label="Código da oferta" value={g.offerHash} onChange={(v) => patch('gateway', { offerHash: v.trim() })} mono hint="Pode colar o link de checkout da oferta: o código é o final dele." />
                 <Btn small variant="outline" icon={PackageSearch} busy={finding} disabled={!g.secretKey} onClick={findProducts}>Buscar meus produtos na IronPay</Btn>
@@ -110,7 +113,8 @@ export default function GatewayPage() {
                     ))}
                   </ul>
                 ))}
-              </>
+                </div>
+              </details>
             )}
           </div>
         </Card>

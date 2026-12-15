@@ -1,9 +1,11 @@
 'use client';
 import Link from 'next/link';
 import { useUi } from '@/lib/store';
+import { useCatalog } from './ShopContext';
 import { I } from './icons';
 
 export function BottomBar({ pricePix }: { pricePix: number }) {
+  const cupom = useCatalog().coupons.length > 0;
   const openSheet = useUi((s) => s.openVariantSheet);
   const priceStr = 'R$' + pricePix.toFixed(2).replace('.', ',');
   return (
@@ -17,7 +19,7 @@ export function BottomBar({ pricePix }: { pricePix: number }) {
           <I.Cart className="w-6 h-6" />
         </button>
         <button onClick={openSheet} className="flex-1 bg-brand text-white font-bold text-[13px] leading-tight flex flex-col items-center justify-center">
-          <div>Compre com cupom</div>
+          <div>{cupom ? 'Compre com cupom' : 'Comprar agora'}</div>
           <div className="text-[15px]">{priceStr}</div>
         </button>
       </div>

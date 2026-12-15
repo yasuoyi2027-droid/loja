@@ -1,7 +1,7 @@
 'use client';
 import { ShopLink as Link } from '@/components/ShopLink';
 import { useState } from 'react';
-import { modelsOf } from '@/data/products';
+import { modelsOf, pixCheaper, priceNote, sumCoupons } from '@/data/products';
 import { brl } from '@/lib/pricing';
 import { useShop } from '@/components/ShopContext';
 import { fmtCount, fmtRating } from '@/lib/format';
@@ -15,13 +15,16 @@ type HomeReview = { user: string; text: string; variation?: string };
 export function HomeClient({ rating, total, sold, review, footer }: { rating: number; total: number; sold: string; review: HomeReview | null; footer: React.ReactNode }) {
   const { catalog: PRODUCT, campaign, carrierName, maxDays } = useShop();
   const MODELS = modelsOf(PRODUCT);
+  const cupom = PRODUCT.coupons.length > 0;
   const [couponOpen, setCouponOpen] = useState(false);
   const productHref = `/produto/${PRODUCT.slug}`;
   const off = Math.round((1 - PRODUCT.pricePix / PRODUCT.priceFrom) * 100);
   const showRating = total > 0;
 
   const shortcuts: { label: string; Icon: (p: any) => React.JSX.Element; tint: string; href?: string; onClick?: () => void }[] = [
-    { label: 'Cupons', Icon: I.Ticket, tint: 'bg-[#FFF1EC] text-brand', onClick: () => setCouponOpen(true) },
+    cupom
+      ? { label: 'Cupons', Icon: I.Ticket, tint: 'bg-[#FFF1EC] text-brand', onClick: () => setCouponOpen(true) }
+      : { label: 'Trocas', Icon: I.Shield, tint: 'bg-[#FFF1EC] text-brand', href: '/trocas' },
     { label: 'Frete', Icon: I.Truck, tint: 'bg-emerald-50 text-emerald-600', href: '/transportadora' },
     { label: 'Rastrear', Icon: I.Box, tint: 'bg-sky-50 text-sky-600', href: '/transportadora#rastrear' },
     { label: 'Suporte', Icon: I.Chat, tint: 'bg-violet-50 text-violet-600', href: '/suporte' },
@@ -41,7 +44,7 @@ export function HomeClient({ rating, total, sold, review, footer }: { rating: nu
             <img src={PRODUCT.images[0]} alt="" className="absolute inset-y-0 right-0 h-full w-[62%] object-cover" />
             <div className="absolute inset-0 bg-gradient-to-r from-[#2a211b] via-[#2a211b]/85 to-transparent" />
             <div className="relative h-full flex flex-col justify-center pl-4 pr-[42%] text-white">
-              <span className="self-start bg-brand text-[10px] font-bold px-2 py-0.5 rounded-full tracking-wide">{campaign ? `OFERTA ${campaign.toUpperCase()}` : 'OFERTA DA LOJA'}</span>
+              <span className="self-start bg-brand text-[10px] font-bold px-2 py-0.5 rounded-full tracking-wide">{campaign ? campaign.toUpperCase() : 'OFERTA DA LOJA'}</span>
               <div className="font-extrabold text-[19px] leading-tight mt-2">Espelho de corpo inteiro 170x70</div>
               <div className="text-[12px] text-white/75 mt-1">moldura em alumínio · suporte de chão</div>
               <div className="mt-2 flex items-baseline gap-1.5">
@@ -55,8 +58,8 @@ export function HomeClient({ rating, total, sold, review, footer }: { rating: nu
         {/* Benefícios */}
         <section className="mx-3 bg-white rounded-xl grid grid-cols-3 divide-x divide-gray-100 text-center py-2.5">
           {[
-            { Icon: I.Truck, t: 'Frete com desconto', c: 'text-emerald-600' },
-            { Icon: I.Ticket, t: 'Cupom já aplicado', c: 'text-brand' },
+            { Icon: I.Truck, t: sumCoupons(PRODUCT, 'frete') > 0 ? 'Frete com desconto' : 'Entrega em todo o Brasil', c: 'text-emerald-600' },
+            cupom ? { Icon: I.Ticket, t: 'Cupom já aplicado', c: 'text-brand' } : { Icon: I.Pix, t: 'Pagamento no Pix', c: '' },
             { Icon: I.Shield, t: '7 dias para devolver', c: 'text-sky-600' },
           ].map(({ Icon, t, c }) => (
             <div key={t} className="flex flex-col items-center gap-1 px-1">
@@ -90,7 +93,7 @@ export function HomeClient({ rating, total, sold, review, footer }: { rating: nu
         <section className="mx-3 mt-2.5 bg-white rounded-xl overflow-hidden">
           <div className="flex items-center gap-1.5 px-3 pt-3">
             <I.Bolt className="w-4 h-4 text-brand" />
-            <h2 className="font-extrabold text-[15px] text-brand">{campaign ? `Oferta ${campaign}` : 'Oferta em destaque'}</h2>
+            <h2 className="font-extrabold text-[15px] text-brand">{campaign ? campaign : 'Oferta em destaque'}</h2>
             <Link href={productHref} className="ml-auto text-[12px] text-ink-soft flex items-center gap-0.5">Ver detalhes <I.Chevron className="w-3 h-3" /></Link>
           </div>
           <Link href={productHref} className="flex gap-3 p-3">
@@ -115,7 +118,7 @@ export function HomeClient({ rating, total, sold, review, footer }: { rating: nu
                   <span className="text-brand font-extrabold text-[20px] leading-none">{brl(PRODUCT.pricePix)}</span>
                   <span className="text-[11px] text-ink-faint line-through">{brl(PRODUCT.priceFrom)}</span>
                 </div>
-                <div className="text-[11px] text-ink-soft mt-0.5">no Pix com cupom · ou {brl(PRODUCT.priceOthers)} no cartão</div>
+                <div className="text-[11px] text-ink-soft mt-0.5">{priceNote(PRODUCT)}{pixCheaper(PRODUCT) && <> · ou {brl(PRODUCT.priceOthers)} no cartão</>}</div>
               </div>
             </div>
           </Link>
@@ -173,7 +176,9 @@ export function HomeClient({ rating, total, sold, review, footer }: { rating: nu
           <ol className="mt-2.5 space-y-3">
             {[
               { t: 'Escolha o modelo', d: `${MODELS.length} acabamentos, todos 170x70 cm com suporte de chão.`, href: productHref },
-              { t: 'Pague com os cupons', d: `${brl(PRODUCT.pricePix)} no Pix. Os cupons já entram sozinhos no pedido.`, href: productHref },
+              cupom
+                ? { t: 'Pague com os cupons', d: `${brl(PRODUCT.pricePix)} no Pix. Os cupons já entram sozinhos no pedido.`, href: productHref }
+                : { t: 'Faça o pedido', d: `${brl(PRODUCT.pricePix)} ${priceNote(PRODUCT)}. O código de rastreio sai na hora.`, href: productHref },
               { t: 'Acompanhe a entrega', d: `Envio pela ${carrierName} para todo o Brasil, em até ${maxDays} dias, com rastreio.`, href: '/transportadora' },
             ].map((s, i) => (
               <li key={s.t}>

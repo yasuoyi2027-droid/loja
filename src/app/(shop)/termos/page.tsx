@@ -1,19 +1,20 @@
 import Link from 'next/link';
 import { LegalPage, Sec } from '@/components/LegalPage';
-import { getConfig } from '@/lib/page-data';
+import { getCatalog, getConfig } from '@/lib/page-data';
 import { fmtCnpj } from '@/lib/validators';
 
 export const metadata = { title: 'Termos de uso' };
 
 export default async function Termos() {
   const { store, carrier } = await getConfig();
+  const cupom = (await getCatalog()).coupons.length > 0;
   return (
     <LegalPage title="Termos de uso e compra" updated="15/12/2026">
       <Sec t="Quem vende">
         <p><b>{store.companyName || store.name}</b>{store.cnpj && <>, CNPJ {fmtCnpj(store.cnpj)}</>}{store.companyAddress && <>, {store.companyAddress}</>}.{store.supportEmail && <> Contato: <a href={`mailto:${store.supportEmail}`}>{store.supportEmail}</a>.</>}</p>
       </Sec>
-      <Sec t="Preços e cupons">
-        <p>Os preços estão em reais. O valor final, com produto, frete e desconto, aparece no checkout antes de você confirmar. Os cupons do produto valem para pagamento no Pix; o de frete vale para qualquer forma de pagamento.</p>
+      <Sec t={cupom ? 'Preços e cupons' : 'Preços'}>
+        <p>Os preços estão em reais. O valor final, com produto, frete e desconto, aparece no checkout antes de você confirmar.{cupom && ' Os cupons do produto valem para pagamento no Pix; o de frete vale para qualquer forma de pagamento.'}</p>
       </Sec>
       <Sec t="Pagamento">
         <p>O pedido só é preparado depois da confirmação do pagamento.{store.expireDays > 0 && <> Pedido não pago em {store.expireDays} {store.expireDays === 1 ? 'dia' : 'dias'} é cancelado automaticamente, sem nenhum custo.</>}</p>

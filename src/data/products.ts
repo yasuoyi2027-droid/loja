@@ -93,4 +93,9 @@ export const modelsOf = (c: Catalog) =>
     soldOut: v.stock <= 0,
     href: `/produto/${c.slug}?v=${v.sku}`,
   }));
+/** O Pix sai mais barato que o cartão? */
+export const pixCheaper = (c: Catalog) => c.pricePix < c.priceOthers;
+/** Legenda do preço, conforme o que está cadastrado: só fala em cupom se existir cupom. */
+export const priceNote = (c: Catalog) => (!pixCheaper(c) ? 'à vista' : c.coupons.some((x) => x.type === 'produto') ? 'no Pix com cupom' : 'no Pix');
+
 export const sumCoupons = (c: Catalog, type: Coupon['type']) => Math.round(c.coupons.filter((x) => x.type === type).reduce((n, x) => n + x.value, 0) * 100) / 100;

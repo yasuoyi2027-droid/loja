@@ -1,5 +1,5 @@
 import { TopBar } from '@/components/TopBar';
-import { modelsOf } from '@/data/products';
+import { modelsOf, pixCheaper, priceNote } from '@/data/products';
 import { ShopFooter } from '@/components/ShopFooter';
 import { campaign } from '@/lib/site';
 import { getConfig, getCatalog, getReviews } from '@/lib/page-data';
@@ -31,13 +31,13 @@ export default async function LojaPage({ searchParams }: { searchParams: Promise
             <div className="w-14 h-14 rounded-full bg-white text-brand flex items-center justify-center text-[24px] font-extrabold shrink-0">{store.name.slice(0, 1)}</div>
             <div className="flex-1 min-w-0">
               <div className="font-bold text-[16px] flex items-center gap-1.5 truncate">{store.name} <span className="bg-white text-brand text-[9px] font-bold px-1 py-0.5 rounded">Oficial</span></div>
-              <div className="text-[12px] text-white/80">{camp ? `Oferta ${camp} · ` : ''}entrega em todo o Brasil</div>
+              <div className="text-[12px] text-white/80">{camp ? `${camp} · ` : ''}entrega em todo o Brasil</div>
             </div>
           </div>
           <div className="grid grid-cols-3 text-center mt-4 text-[13px]">
             <div><div className="font-bold">{showRating ? fmtRating(reviews.rating) : '—'}</div><div className="text-[11px] text-white/70">{showRating ? `${fmtCount(reviews.total)} avaliações` : 'Avaliações'}</div></div>
             <div className="border-x border-white/20"><div className="font-bold">{MODELS.length}</div><div className="text-[11px] text-white/70">Modelos</div></div>
-            <div><div className="font-bold">{brl(PRODUCT.pricePix)}</div><div className="text-[11px] text-white/70">no Pix</div></div>
+            <div><div className="font-bold">{brl(PRODUCT.pricePix)}</div><div className="text-[11px] text-white/70">{pixCheaper(PRODUCT) ? 'no Pix' : 'à vista'}</div></div>
           </div>
         </section>
 
@@ -61,7 +61,7 @@ export default async function LojaPage({ searchParams }: { searchParams: Promise
                   <span className="text-brand font-extrabold text-[15px]">{m.soldOut ? 'Esgotado' : brl(m.price)}</span>
                   <span className="text-[10px] text-ink-faint line-through">{brl(m.priceFrom)}</span>
                 </div>
-                {!m.soldOut && <div className="text-[10px] text-ink-faint mt-0.5">no Pix com cupons</div>}
+                {!m.soldOut && <div className="text-[10px] text-ink-faint mt-0.5">{priceNote(PRODUCT)}</div>}
               </div>
             </Link>
           ))}

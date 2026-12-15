@@ -16,9 +16,9 @@ export class IronPayError extends Error {
   constructor(public kind: 'rejected' | 'auth' | 'unknown', message: string) { super(message); }
 }
 
-/** Pronta para cobrar: token, oferta e produto preenchidos no painel. */
+/** Pronta para cobrar: basta o token. Os códigos de produto e oferta são opcionais. */
 export const ironpayReady = (cfg: Config) =>
-  cfg.gateway.provider === 'ironpay' && !!cfg.gateway.secretKey && !!cfg.gateway.offerHash && !!cfg.gateway.productHash;
+  cfg.gateway.provider === 'ironpay' && !!cfg.gateway.secretKey;
 
 async function call(method: 'GET' | 'POST', path: string, body?: unknown, timeout = 20_000): Promise<any> {
   // o token vai no endereço (exigência da API): este endereço nunca pode ir para log nem para mensagem de erro
@@ -78,7 +78,7 @@ export async function createTx(o: Order, postbackUrl: string, card?: Card): Prom
   const amount = cents(o.total);
   return readTx(await call('POST', '/transactions', {
     amount,
-    offer_hash: g.offerHash,
+    ...(g.offerHash ? { offer_hash: g.offerHash } : {}),
     payment_method: card ? 'credit_card' : 'pix',
     installments: 1,
     ...(card ? { card: { number: card.number, holder_name: card.holder, exp_month: card.month, exp_year: card.year, cvv: card.cvv } } : {}),
@@ -88,7 +88,7 @@ export async function createTx(o: Order, postbackUrl: string, card?: Card): Prom
     },
     // uma linha só, com o total: a soma do carrinho bate com o valor cobrado (frete e descontos incluídos)
     cart: [{
-      product_hash: g.productHash,
+      ...(g.productHash ? { product_hash: g.productHash } : {}),
       title: `Pedido ${o.id}: ${o.items.map((i) => `${i.qty}x ${i.variant}`).join(', ')}`.slice(0, 180),
       cover: null, price: amount, quantity: 1, operation_type: 1, tangible: true,
     }],

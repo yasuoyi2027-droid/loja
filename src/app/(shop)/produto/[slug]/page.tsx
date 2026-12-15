@@ -1,7 +1,7 @@
 import { ShopLink as Link } from '@/components/ShopLink';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { activeVariants, modelsOf } from '@/data/products';
+import { activeVariants, modelsOf, pixCheaper, priceNote } from '@/data/products';
 import { freightFor } from '@/lib/pricing';
 import { ShopFooter } from '@/components/ShopFooter';
 import { getConfig, getCatalog, getReviews } from '@/lib/page-data';
@@ -9,6 +9,8 @@ import { brl, fmtCount, fmtRating, fmtDate } from '@/lib/format';
 import { TopBar } from '@/components/TopBar';
 import { BottomBar } from '@/components/BottomBar';
 import { VariantSheet } from '@/components/VariantSheet';
+import { CampaignStrip } from '@/components/CampaignStrip';
+import { campaign } from '@/lib/site';
 import { Gallery } from '@/components/Gallery';
 import { CouponRow, ModelRow, SkuPreset } from '@/components/ProductActions';
 import { I } from '@/components/icons';
@@ -23,7 +25,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const p = await getCatalog();
   if ((await params).slug !== p.slug) return {};
   const title = p.title.length > 70 ? p.title.slice(0, 67).trimEnd() + '…' : p.title;
-  const description = `${brl(p.pricePix)} no Pix com cupom ou ${brl(p.priceOthers)} no cartão. Entrega em todo o Brasil com rastreio.`;
+  const description = `${brl(p.pricePix)} ${pixCheaper(p) ? `${priceNote(p)} ou ${brl(p.priceOthers)} no cartão` : 'à vista'}. Entrega em todo o Brasil com rastreio.`;
   return {
     title, description,
     openGraph: { type: 'website', locale: 'pt_BR', title, description, url: `/produto/${p.slug}`, images: [{ url: '/og.jpg', width: 1200, height: 630 }] },
@@ -62,6 +64,8 @@ export default async function ProductPage({ params, searchParams }: Props) {
 
         <Gallery images={images} alt={p.title} />
 
+        <CampaignStrip name={campaign(cfg)} off={off} ends={cfg.store.campaignEnds} />
+
         {/* Preço */}
         <section className="px-3 pt-3">
           <div className="flex items-end gap-2">
@@ -70,7 +74,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
             <span className="bg-[#FFE97A] text-brand text-[11px] font-bold px-1.5 py-0.5 rounded mb-0.5">-{off}%</span>
           </div>
           <div className="text-[12px] text-ink-soft mt-1">
-            no Pix com cupons{cardOn && <> · ou <b className="text-ink">{brl(p.priceOthers)}</b> no cartão</>}
+            {!cardOn ? priceNote(p) : !pixCheaper(p) ? 'à vista, no Pix ou no cartão' : <>{priceNote(p)} · ou <b className="text-ink">{brl(p.priceOthers)}</b> no cartão</>}
           </div>
         </section>
 
@@ -178,7 +182,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
                 <div className="p-2">
                   <div className="text-[12px] font-semibold text-ink leading-tight">{m.name}</div>
                   <div className="text-brand font-bold text-[14px] mt-1">{m.soldOut ? 'Esgotado' : brl(m.price)}</div>
-                  {!m.soldOut && <div className="text-[10px] text-ink-faint">no Pix com cupons</div>}
+                  {!m.soldOut && <div className="text-[10px] text-ink-faint">{priceNote(p)}</div>}
                 </div>
               </Link>
             ))}

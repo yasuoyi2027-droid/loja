@@ -63,8 +63,8 @@ Toggle opcional **Purchase no Pix gerado** (desligado por padrão). Ligar em /ad
 
 ## Pagamento (IronPay)
 
-Configuração em /admin/gateway: token, código do produto e código da oferta. Sem os três, o pedido entra como
-"Aguardando pagamento" e não há cobrança automática.
+Configuração em /admin/gateway: só o token é obrigatório. Sem ele, o pedido entra como "Aguardando pagamento" e não há
+cobrança automática. Os códigos de produto e oferta são opcionais e só vão na cobrança quando preenchidos.
 
 - Pix: criado no checkout (`src/lib/ironpay.ts`), com QR Code em `/obrigado`. Vale 24 h; depois o cliente gera outro na mesma página.
 - Cartão: à vista. Os dados passam pelo servidor até a IronPay e não são gravados nem registrados em log.

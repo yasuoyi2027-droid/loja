@@ -1,5 +1,5 @@
 'use client';
-import { AtSign, Building2, CalendarClock, CalendarX, Clock, FileText, Globe, Headset, MapPin, Megaphone, MessageCircle, Store, Tag, Type } from 'lucide-react';
+import { AtSign, Building2, CalendarClock, CalendarX, Clock, FileText, Globe, Headset, MapPin, MessageCircle, Store, Tag, Type } from 'lucide-react';
 import { fmtCnpj, validCnpj } from '@/lib/validators';
 import { Card, Field, Loading, Notice, PageHeader, SaveBar, useConfig, useToast } from '@/components/admin/ui';
 
@@ -27,8 +27,7 @@ export default function LojaAdmin() {
         <Card title="Identidade" desc="Como a loja se apresenta ao cliente." icon={Store}>
           <div className="space-y-4">
             <Field icon={Type} label="Nome da loja" value={s.name} onChange={(v) => patch('store', { name: v })} />
-            <Field icon={Megaphone} label="Texto da barra de promoção" value={s.promoText} onChange={(v) => patch('store', { promoText: v })} hint="Faixa preta que corre no topo das páginas. Deixe em branco para esconder." />
-            <Field icon={Globe} label="Endereço do site" value={s.siteUrl} onChange={(v) => patch('store', { siteUrl: v })} placeholder="https://www.sualoja.com.br" mono hint="Usado nos links dos e-mails e na busca do Google." />
+            <Field icon={Globe} label="Endereço do site" value={s.siteUrl} onChange={(v) => patch('store', { siteUrl: v })} placeholder="https://www.sualoja.com.br" mono hint="Usado nos links dos e-mails." />
           </div>
         </Card>
         <Card title="Atendimento" desc="Canais mostrados na página de suporte." icon={Headset}>
@@ -47,12 +46,12 @@ export default function LojaAdmin() {
           </div>
         </Card>
         <div className="space-y-4">
-          <Card title="Campanha" desc="Nome que aparece nos selos da loja enquanto durar." icon={Tag}>
+          <Card title="Promoção" desc="Aparece na faixa acima do preço do produto e nos selos da loja." icon={Tag}>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Field icon={Tag} label="Nome" value={s.campaignName} onChange={(v) => patch('store', { campaignName: v })} placeholder="Ex.: Natal" maxLength={30} />
+              <Field icon={Tag} label="Nome" value={s.promoName} onChange={(v) => patch('store', { promoName: v })} placeholder="Ex.: Black Friday prorrogada" maxLength={30} />
               <Field icon={CalendarX} label="Último dia" type="date" value={s.campaignEnds} onChange={(v) => patch('store', { campaignEnds: v })} />
             </div>
-            <p className="text-[12.5px] text-slate-500 mt-3 leading-snug">Depois do último dia os selos voltam sozinhos para “Oferta da loja”.</p>
+            <p className="text-[12.5px] text-slate-500 mt-3 leading-snug">Com o último dia preenchido, a faixa mostra “até dia/mês” e some sozinha depois dele. Nome em branco esconde a faixa.</p>
           </Card>
           <Card title="Pedidos não pagos" desc="Libera o estoque de quem não concluiu o pagamento." icon={Clock}>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

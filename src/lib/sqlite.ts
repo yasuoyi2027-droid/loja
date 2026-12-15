@@ -54,8 +54,6 @@ export class DbMissing extends Error {
 
 /* ───────────── Arquivo local ───────────── */
 
-const OLD_PROMO = '🔥 12.12 EXCLUSIVO — PRORROGAÇÃO BLACK FRIDAY · CUPOM JÁ APLICADO · FRETE COM DESCONTO';
-
 /** Na primeira abertura importa os arquivos JSON da versão antiga e os guarda em .data/legado/. */
 function importLegacy(db: LocalDb.Database) {
   const done = db.prepare("SELECT 1 FROM kv WHERE k = 'migrated'").get();
@@ -72,10 +70,7 @@ function importLegacy(db: LocalDb.Database) {
   const put = db.prepare('INSERT OR REPLACE INTO kv (k, v, updated_at) VALUES (?, ?, ?)');
   const add = db.prepare('INSERT OR IGNORE INTO orders (id, tracking, created_at, status, doc) VALUES (?, ?, ?, ?, ?)');
   for (const o of Array.isArray(orders) ? orders : []) add.run(o.id, o.trackingCode || null, o.createdAt, o.status, JSON.stringify(o));
-  if (config) {
-    if (config.store?.promoText === OLD_PROMO) delete config.store.promoText; // campanha encerrada
-    put.run('config', JSON.stringify(config), Date.now());
-  }
+  if (config) put.run('config', JSON.stringify(config), Date.now());
   if (reviews) put.run('reviews', JSON.stringify(reviews), Date.now());
   put.run('migrated', 'true', Date.now());
 }

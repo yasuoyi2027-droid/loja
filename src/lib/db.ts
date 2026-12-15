@@ -87,9 +87,8 @@ export type Config = {
     name: string;
     supportEmail: string;
     supportWhatsapp: string;
-    promoText: string;
     siteUrl?: string; // usado nos links dos e-mails
-    campaignName?: string; // ex.: "12.12"; vazio = sem campanha
+    promoName?: string; // nome da promoção mostrado na loja; vazio = sem promoção
     campaignEnds?: string; // AAAA-MM-DD, último dia da campanha
     expireDays: number; // cancela pedido não pago depois de N dias (0 = nunca)
     reminderHours: number; // lembra o cliente depois de N horas sem pagar (0 = nunca)
@@ -152,9 +151,8 @@ export const DEFAULT_CONFIG: Config = {
     name: 'AchadinhoShow',
     supportEmail: 'suporte@achadinhoshow.com.br',
     supportWhatsapp: '5511921880012',
-    promoText: '🔥 CUPOM JÁ APLICADO NO PIX · FRETE COM DESCONTO · ENTREGA EM TODO O BRASIL',
     siteUrl: 'https://achadinhoshow.shop',
-    campaignName: '',
+    promoName: 'Black Friday prorrogada',
     campaignEnds: '',
     expireDays: 5,
     reminderHours: 6,

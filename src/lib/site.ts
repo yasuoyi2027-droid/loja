@@ -8,7 +8,7 @@ export function siteUrl(cfg: Config) {
 
 /** Nome da campanha em andamento, ou vazio. Some sozinho depois do último dia (horário de Brasília). */
 export function campaign(cfg: Config) {
-  const name = (cfg.store.campaignName || '').trim();
+  const name = (cfg.store.promoName || '').trim();
   const ends = cfg.store.campaignEnds;
   if (!name) return '';
   if (ends && new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }) > ends) return '';

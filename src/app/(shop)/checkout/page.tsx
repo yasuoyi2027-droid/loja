@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation';
 import { track, onOrderPlaced } from '@/lib/pixel';
 import { priceOrder, brl, type PayMethod } from '@/lib/pricing';
 import { useShop } from '@/components/ShopContext';
-import { sumCoupons } from '@/data/products';
+import { pixCheaper, priceNote, sumCoupons } from '@/data/products';
 import { I } from '@/components/icons';
 import { CouponSheet } from '@/components/CouponSheet';
 import { CardForm, EMPTY_CARD, cardPayload } from '@/components/CardForm';
@@ -217,12 +217,12 @@ export default function CheckoutPage() {
                 {method === 'card' ? (
                   <>
                     <div className="text-brand font-bold mt-1">{brl(PRODUCT.priceOthers)} <span className="text-[11px] text-ink-faint font-normal">no cartão</span></div>
-                    <div className="text-[11px] text-ink-faint">ou {brl(PRODUCT.pricePix)} no Pix com cupom</div>
+                    {pixCheaper(PRODUCT) && <div className="text-[11px] text-ink-faint">ou {brl(PRODUCT.pricePix)} {priceNote(PRODUCT)}</div>}
                   </>
                 ) : (
                   <>
-                    <div className="text-brand font-bold mt-1">{brl(PRODUCT.pricePix)} <span className="text-[11px] text-ink-faint font-normal">no Pix com cupom</span></div>
-                    <div className="text-[11px] text-ink-faint">ou {brl(PRODUCT.priceOthers)} em outros métodos de pagamento</div>
+                    <div className="text-brand font-bold mt-1">{brl(PRODUCT.pricePix)} <span className="text-[11px] text-ink-faint font-normal">{priceNote(PRODUCT)}</span></div>
+                    {pixCheaper(PRODUCT) && <div className="text-[11px] text-ink-faint">ou {brl(PRODUCT.priceOthers)} em outros métodos de pagamento</div>}
                   </>
                 )}
               </div>
@@ -256,6 +256,7 @@ export default function CheckoutPage() {
         </section>
 
         {/* Cupons */}
+        {PRODUCT.coupons.length > 0 && (
         <button onClick={() => setCouponOpen(true)} className="w-full bg-white mt-2 p-3 flex items-center justify-between text-sm text-left">
           <span className="flex items-center gap-2"><I.Ticket className="w-5 h-5 text-brand" /> Cupons de desconto</span>
           <span className="flex items-center">
@@ -264,6 +265,7 @@ export default function CheckoutPage() {
             <I.Chevron className="w-3 h-3 ml-1 text-ink-faint" />
           </span>
         </button>
+        )}
 
         {/* Pagamento */}
         <section className="bg-white mt-2 p-3">
@@ -284,9 +286,9 @@ export default function CheckoutPage() {
           </label>
           )}
           {!pay.pix && !pay.card && <div className="text-sm text-brand py-3">Nenhuma forma de pagamento disponível no momento. Fale com o suporte.</div>}
-          {method === 'card' && (
+          {method === 'card' && pixCheaper(PRODUCT) && (
             <div className="text-[12px] text-ink-soft bg-[#f9f9f9] rounded px-2.5 py-2">
-              No cartão o valor é {brl(PRODUCT.priceOthers)} por unidade — os cupons de desconto valem só no Pix.
+              No cartão o valor é {brl(PRODUCT.priceOthers)} por unidade. {cuponsPix > 0 ? 'Os cupons de desconto valem só no Pix.' : `No Pix sai por ${brl(PRODUCT.pricePix)}.`}
             </div>
           )}
           {method === 'card' && pay.cardForm && <CardForm value={card} onChange={(c) => { setCard(c); setError(''); }} />}
