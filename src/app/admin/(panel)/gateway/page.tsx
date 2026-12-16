@@ -104,7 +104,7 @@ export default function GatewayPage() {
 
         <Card title="Credenciais do gateway" desc="Guardadas só no servidor." icon={KeyRound} action={<Pill tone={key ? 'ok' : 'off'}>{key ? (dirty ? 'Salve para aplicar' : 'Chave salva') : 'Sem chave'}</Pill>}>
           <div className="space-y-4">
-            <Select label="Provedor" value={g.provider} onChange={(v) => patch('gateway', { provider: v })}>
+            <Select label="Gateway principal" value={g.provider} onChange={(v) => patch('gateway', { provider: v })}>
               {PROVIDERS.map((p) => <option key={p.v} value={p.v}>{p.l}</option>)}
             </Select>
             {!auto && <Field label="Chave pública" value={g.publicKey} onChange={(v) => patch('gateway', { publicKey: v.trim() })} mono />}
