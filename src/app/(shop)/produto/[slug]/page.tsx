@@ -15,6 +15,7 @@ import { activeOptions, deliveryText, untilOf } from '@/lib/delivery';
 import { ProductScope } from '@/components/ShopContext';
 import { Price } from '@/components/Price';
 import { ProductCard } from '@/components/ProductCard';
+import { StoreCard } from '@/components/StoreCard';
 import { ReviewItem } from '@/components/ReviewItem';
 import { Gallery } from '@/components/Gallery';
 import { CouponRow, Favorite } from '@/components/ProductActions';
@@ -148,14 +149,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
 
         {/* Loja */}
         {gap}
-        <section className="px-3 py-3.5 flex items-center gap-3">
-          <div className="w-12 h-12 rounded-full bg-brand text-white flex items-center justify-center text-[20px] font-bold shrink-0">{cfg.store.name.slice(0, 1)}</div>
-          <div className="flex-1 min-w-0">
-            <div className="text-[15px] font-medium text-ink truncate">{cfg.store.name}</div>
-            <div className="text-[12px] text-[#757575] mt-0.5">Loja oficial · {cardsOf(c).length} produtos</div>
-          </div>
-          <Link href="/loja" className="border border-brand text-brand text-[13px] px-4 py-1.5 rounded-[2px] shrink-0">Ver loja</Link>
-        </section>
+        <StoreCard name={cfg.store.name} products={cardsOf(c).length} reviews={all} />
 
         {gap}
         <Especificacao />

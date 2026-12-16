@@ -29,6 +29,9 @@ async function save(body: any) {
     const total = Number(body.summary.total);
     if (!(rating >= 1 && rating <= 5)) return bad('A nota média precisa estar entre 1 e 5.');
     if (!Number.isInteger(total) || total < 0 || total > 10_000_000) return bad('Total de avaliações inválido.');
+    const response = Number(body.summary.response ?? data.response);
+    if (!Number.isInteger(response) || response < 0 || response > 100) return bad('A taxa de resposta vai de 0 a 100.');
+    data.response = response;
     data.rating = Math.round(rating * 10) / 10;
     data.total = total;
     data.sold = str(body.summary.sold, 12);

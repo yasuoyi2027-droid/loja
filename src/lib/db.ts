@@ -129,6 +129,7 @@ export type ReviewData = {
   rating: number; // nota média exibida
   total: number; // total de avaliações exibido
   sold: string; // "10mil+", "320"… vazio = não mostra
+  response: number; // % de resposta no chat, no cartão da loja; 0 = não mostra
   items: Review[];
   shopeeAdded?: boolean; // as avaliações da Shopee já entraram na lista salva (apagar uma no painel não a traz de volta)
   sourceName: string; // site de onde vêm nota, total e vendidos; vazio = números da própria loja
@@ -192,6 +193,7 @@ export const DEFAULT_REVIEWS: ReviewData = {
   rating: 4.9,
   total: 6100,
   sold: '10mil+',
+  response: 94,
   sourceName: 'Shopee',
   items: [
     {
