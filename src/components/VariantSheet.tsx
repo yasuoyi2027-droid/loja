@@ -26,7 +26,7 @@ export function VariantSheet() {
   const soldOut = max <= 0;
   const amount = Math.max(1, Math.min(qty, max));
 
-  async function addToCart(goTo: 'cart' | 'checkout') {
+  async function addToCart() {
     if (soldOut) return;
     add({
       slug: PRODUCT.slug,
@@ -48,7 +48,7 @@ export function VariantSheet() {
       content_name: PRODUCT.title,
     });
     close();
-    r.push(goTo === 'cart' ? '/carrinho' : '/checkout');
+    r.push('/carrinho'); // os dois botões levam ao carrinho
   }
 
   return (
@@ -113,8 +113,8 @@ export function VariantSheet() {
 
         {/* CTA */}
         <div className="fixed left-0 right-0 bottom-0 max-w-[480px] mx-auto bg-white p-2 border-t grid grid-cols-2 gap-2">
-          <button onClick={() => addToCart('cart')} disabled={soldOut} className="disabled:opacity-40 border border-shop text-shop text-[14px] font-medium py-3 rounded-[3px]">Adicionar ao Carrinho</button>
-          <button onClick={() => addToCart('checkout')} disabled={soldOut} className="disabled:opacity-40 bg-brand text-white text-[14px] font-medium py-3 rounded-[3px]">{soldOut ? 'Esgotado' : 'Compre agora'}</button>
+          <button onClick={addToCart} disabled={soldOut} className="disabled:opacity-40 border border-shop text-shop text-[14px] font-medium py-3 rounded-[3px]">Adicionar ao Carrinho</button>
+          <button onClick={addToCart} disabled={soldOut} className="disabled:opacity-40 bg-brand text-white text-[14px] font-medium py-3 rounded-[3px]">{soldOut ? 'Esgotado' : 'Compre agora'}</button>
         </div>
       </div>
     </div>
