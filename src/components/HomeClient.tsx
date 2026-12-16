@@ -3,6 +3,7 @@ import { ShopLink as Link } from '@/components/ShopLink';
 import { useState } from 'react';
 import { modelsOf, pixCheaper, priceNote, sumCoupons } from '@/data/products';
 import { brl } from '@/lib/pricing';
+import { splitCampaign } from './CampaignStrip';
 import { useShop } from '@/components/ShopContext';
 import { fmtCount, fmtRating } from '@/lib/format';
 import { TopBar } from '@/components/TopBar';
@@ -34,21 +35,23 @@ export function HomeClient({ rating, total, sold, review, footer }: { rating: nu
     { label: 'Pix', Icon: I.Pix, tint: 'bg-teal-50', href: productHref },
   ];
 
+  const [campTitle, campExtra] = splitCampaign(campaign);
+
   return (
     <>
       <TopBar showBack={false} tone="brand" />
       <main className="bg-[#f5f5f5] pb-20">
         {/* Banner principal */}
         <div className="bg-gradient-to-b from-brand to-[#f5f5f5] px-3 pt-1 pb-3">
-          <Link href={productHref} className="relative block h-[176px] rounded-xl overflow-hidden bg-[#2a211b] shadow-sm">
+          <Link href={productHref} className="relative block h-[176px] rounded-xl overflow-hidden bg-[#111] shadow-sm">
             <img src={PRODUCT.images[0]} alt="" className="absolute inset-y-0 right-0 h-full w-[62%] object-cover" />
-            <div className="absolute inset-0 bg-gradient-to-r from-[#2a211b] via-[#2a211b]/85 to-transparent" />
+            <div className="absolute inset-0 bg-[linear-gradient(90deg,#111_39%,rgba(17,17,17,.72)_55%,rgba(17,17,17,0)_85%)]" />
             <div className="relative h-full flex flex-col justify-center pl-4 pr-[42%] text-white">
-              <span className="self-start bg-brand text-[10px] font-bold px-2 py-0.5 rounded-full tracking-wide">{campaign ? campaign.toUpperCase() : 'OFERTA DA LOJA'}</span>
+              <div className="text-[12px] leading-none"><b className="uppercase font-extrabold">{campTitle || 'Oferta da loja'}</b>{campExtra && <span className="text-white/70"> {campExtra}</span>}</div>
               <div className="font-extrabold text-[19px] leading-tight mt-2">Espelho de corpo inteiro 170x70</div>
               <div className="text-[12px] text-white/75 mt-1">moldura em alumínio · suporte de chão</div>
               <div className="mt-2 flex items-baseline gap-1.5">
-                <span className="text-[20px] font-extrabold text-[#ffd9a0]">{brl(PRODUCT.pricePix)}</span>
+                <span className="text-[20px] font-extrabold">{brl(PRODUCT.pricePix)}</span>
                 <span className="text-[11px] text-white/60 line-through">{brl(PRODUCT.priceFrom)}</span>
               </div>
             </div>
@@ -92,14 +95,13 @@ export function HomeClient({ rating, total, sold, review, footer }: { rating: nu
         {/* Oferta */}
         <section className="mx-3 mt-2.5 bg-white rounded-xl overflow-hidden">
           <div className="flex items-center gap-1.5 px-3 pt-3">
-            <I.Bolt className="w-4 h-4 text-brand" />
-            <h2 className="font-extrabold text-[15px] text-brand">{campaign ? campaign : 'Oferta em destaque'}</h2>
+            <h2 className="font-extrabold text-[15px] text-ink">{campTitle || 'Oferta em destaque'}{campExtra && <span className="font-normal text-ink-soft"> {campExtra}</span>}</h2>
             <Link href={productHref} className="ml-auto text-[12px] text-ink-soft flex items-center gap-0.5">Ver detalhes <I.Chevron className="w-3 h-3" /></Link>
           </div>
           <Link href={productHref} className="flex gap-3 p-3">
             <div className="relative w-[132px] h-[132px] rounded-lg overflow-hidden bg-[#f5f5f5] shrink-0">
               <img src={PRODUCT.images[1] ?? PRODUCT.images[0]} alt={PRODUCT.title} className="w-full h-full object-cover" />
-              <span className="absolute top-0 right-0 bg-[#FFE97A] text-brand text-[11px] font-bold px-1.5 py-0.5 rounded-bl-lg">-{off}%</span>
+              <span className="absolute top-0 right-0 bg-brand text-white text-[11px] font-bold px-1.5 py-0.5 rounded-bl-lg">-{off}%</span>
             </div>
             <div className="flex-1 min-w-0 flex flex-col">
               <div className="text-[13px] text-ink leading-snug line-clamp-2">

@@ -54,6 +54,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
   const showRating = reviews.total > 0;
   const first = reviews.items[0];
   const cardOn = cfg.gateway.cardEnabled;
+  const camp = campaign(cfg);
 
   return (
     <>
@@ -64,16 +65,16 @@ export default async function ProductPage({ params, searchParams }: Props) {
 
         <Gallery images={images} alt={p.title} />
 
-        <CampaignStrip name={campaign(cfg)} off={off} ends={cfg.store.campaignEnds} />
+        {camp && <CampaignStrip name={camp} price={p.pricePix} from={p.priceFrom} off={off} ends={cfg.store.campaignEnds} />}
 
-        {/* Preço */}
+        {/* Preço (com promoção, o valor fica na faixa) */}
         <section className="px-3 pt-3">
-          <div className="flex items-end gap-2">
+          {!camp && <div className="flex items-end gap-2">
             <span className="text-brand font-extrabold text-[28px] leading-none">{brl(p.pricePix)}</span>
             <span className="text-[13px] text-ink-faint line-through pb-0.5">{brl(p.priceFrom)}</span>
-            <span className="bg-[#FFE97A] text-brand text-[11px] font-bold px-1.5 py-0.5 rounded mb-0.5">-{off}%</span>
-          </div>
-          <div className="text-[12px] text-ink-soft mt-1">
+            <span className="bg-brand text-white text-[11px] font-bold px-1.5 py-0.5 rounded-[3px] mb-0.5">-{off}%</span>
+          </div>}
+          <div className={`text-[12px] text-ink-soft ${camp ? '' : 'mt-1'}`}>
             {!cardOn ? priceNote(p) : !pixCheaper(p) ? 'à vista, no Pix ou no cartão' : <>{priceNote(p)} · ou <b className="text-ink">{brl(p.priceOthers)}</b> no cartão</>}
           </div>
         </section>
