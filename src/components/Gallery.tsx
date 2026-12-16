@@ -43,8 +43,7 @@ export function Gallery({ images, alt, preset }: { images: string[]; alt: string
       </div>
       {variants.length > 1 && (
       <div className="px-3 pt-2.5">
-        <div className="text-[12px] text-[#757575]">{variants.length} Variações Disponíveis</div>
-        <div className="mt-2 -mx-3 px-3 flex gap-2 overflow-x-auto no-scrollbar">
+        <div className="-mx-3 px-3 flex gap-2 overflow-x-auto no-scrollbar">
           {variants.map((v) => {
             const on = picked && sku === v.sku;
             return (
