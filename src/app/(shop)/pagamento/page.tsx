@@ -19,6 +19,11 @@ const STEPS = [
   'Em outro aparelho, aponte a câmera do app do banco para o QR Code.',
 ];
 
+const untilText = (iso: string) => {
+  const part = (o: Intl.DateTimeFormatOptions) => new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', ...o });
+  return `${part({ hour: '2-digit', minute: '2-digit' })} de ${part({ day: '2-digit', month: '2-digit' })}`;
+};
+
 /** Só o Pix do pedido em aberto. Rastreio e próximos passos ficam na página de obrigado, que abre quando o pagamento entra. */
 function Pagamento() {
   const orderId = useSearchParams().get('order') || '';
@@ -88,7 +93,7 @@ function Pagamento() {
             {order.pixQr && <img src={order.pixQr} alt="QR Code do Pix" width={200} height={200} className="mx-auto mt-3 w-[200px] h-[200px]" />}
             <div className="mt-3 text-[11px] break-all bg-gray-50 border rounded p-2 font-mono max-h-24 overflow-y-auto">{order.pixCode}</div>
             <button onClick={() => copy(order.pixCode!, 'pix')} className="mt-3 w-full bg-brand text-white font-bold py-2.5 rounded">{copied === 'pix' ? 'Código copiado!' : 'Copiar código Pix'}</button>
-            <p className="text-[11px] text-ink-faint mt-2 text-center">O código vale por 24 horas. Esta página atualiza sozinha quando o pagamento for confirmado.</p>
+            <p className="text-[11px] text-ink-faint mt-2 text-center">O código vale {order.pixUntil ? `até ${untilText(order.pixUntil)}` : 'por 24 horas'}. Esta página atualiza sozinha quando o pagamento for confirmado.</p>
           </>
         ) : order.canMakePix ? (
           <>

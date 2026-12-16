@@ -14,7 +14,7 @@ const mask = (v?: string) => (v ? '••••••••••••' + (v.le
 const publicView = (c: Config) => ({
   ...c,
   pixel: { ...c.pixel, metaToken: mask(c.pixel.metaToken), utmifyToken: mask(c.pixel.utmifyToken) },
-  gateway: { ...c.gateway, secretKey: mask(c.gateway.secretKey), webhookSecret: mask(c.gateway.webhookSecret) },
+  gateway: { ...c.gateway, secretKey: mask(c.gateway.secretKey), paradiseKey: mask(c.gateway.paradiseKey), webhookSecret: mask(c.gateway.webhookSecret) },
   email: { ...c.email, resendApiKey: mask(c.email.resendApiKey) },
   carrier: { ...c.carrier, apiKey: mask(c.carrier.apiKey), inboundKeyHash: undefined },
 });
@@ -69,10 +69,15 @@ function clean(body: any, cur: Config, host: string) {
   }
   if (body.gateway) {
     const g = body.gateway;
-    const provider = ['ironpay', 'mercadopago', 'pagarme', 'asaas', 'maree', 'custom'].includes(g.provider) ? g.provider : cur.gateway.provider;
-    if (!bool(g.pixEnabled) && !bool(g.cardOn)) throw new Invalid('Deixe pelo menos um método de pagamento ativo.');
+    const provider = ['ironpay', 'paradise', 'mercadopago', 'pagarme', 'asaas', 'maree', 'custom'].includes(g.provider) ? g.provider : cur.gateway.provider;
+    const cardOn = bool(g.cardOn) && provider !== 'paradise'; // a Paradise só cobra no Pix
+    const paradiseKey = g.paradiseKey === undefined ? cur.gateway.paradiseKey ?? '' : secret(g.paradiseKey, cur.gateway.paradiseKey, 'Chave da Paradise');
+    if (paradiseKey && !/^[\w-]{20,200}$/.test(paradiseKey)) throw new Invalid('Chave da Paradise inválida: cole ela inteira, sem espaços. Costuma começar com sk_.');
+    if (provider === 'paradise' && !bool(g.pixEnabled)) throw new Invalid('A Paradise só cobra no Pix: deixe o Pix ligado.');
+    if (!bool(g.pixEnabled) && !cardOn) throw new Invalid('Deixe pelo menos um método de pagamento ativo.');
     out.gateway = {
-      provider, offerHash: hashCode(g.offerHash, 'Código da oferta'), productHash: hashCode(g.productHash, 'Código do produto'), publicKey: text(g.publicKey, 400), pixEnabled: bool(g.pixEnabled), cardOn: bool(g.cardOn),
+      provider, offerHash: hashCode(g.offerHash, 'Código da oferta'), productHash: hashCode(g.productHash, 'Código do produto'), publicKey: text(g.publicKey, 400), pixEnabled: bool(g.pixEnabled), cardOn,
+      paradiseKey: track('chave da Paradise', paradiseKey, cur.gateway.paradiseKey),
       secretKey: track('chave do gateway', secret(g.secretKey, cur.gateway.secretKey, 'Chave secreta'), cur.gateway.secretKey),
       webhookSecret: track('segredo do webhook', secret(g.webhookSecret, cur.gateway.webhookSecret, 'Segredo do webhook'), cur.gateway.webhookSecret),
     };

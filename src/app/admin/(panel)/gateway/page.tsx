@@ -1,12 +1,13 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { CreditCard, Dices, KeyRound, Link2, PackageSearch, QrCode, Wallet, Webhook } from 'lucide-react';
+import { CreditCard, Dices, FlaskConical, KeyRound, Link2, PackageSearch, QrCode, Wallet, Webhook } from 'lucide-react';
 import { api, Btn, Card, CopyBtn, Field, Label, Loading, Notice, PageHeader, Pill, SaveBar, Select, Toggle, money, useConfig, useToast } from '@/components/admin/ui';
 
 type Product = { hash: string; title: string; offers: { hash: string; title: string; amount: number }[] };
 
 const PROVIDERS = [
   { v: 'ironpay', l: 'IronPay' },
+  { v: 'paradise', l: 'Paradise' },
   { v: 'mercadopago', l: 'Mercado Pago' },
   { v: 'pagarme', l: 'Pagar.me' },
   { v: 'asaas', l: 'Asaas' },
@@ -20,19 +21,34 @@ export default function GatewayPage() {
   const [fresh, setFresh] = useState(''); // segredo recém-gerado: depois de salvo ele não aparece mais inteiro
   const [products, setProducts] = useState<Product[] | null>(null);
   const [finding, setFinding] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [test, setTest] = useState<{ ok: boolean; name?: string; error?: string } | null>(null);
   const toast = useToast();
   useEffect(() => setOrigin(window.location.origin), []);
 
   if (!cfg) return <Loading error={error} retry={reload} />;
   const g = cfg.gateway;
   const iron = g.provider === 'ironpay';
-  const ready = iron && !!g.secretKey && !dirty;
+  const paradise = g.provider === 'paradise';
+  const auto = iron || paradise; // cobram sozinhos na loja
+  const name = paradise ? 'Paradise' : 'IronPay';
+  const key = paradise ? g.paradiseKey : g.secretKey;
+  const ready = auto && !!key && !dirty;
   const webhookUrl = `${cfg.store.siteUrl || origin}/api/webhook/pix`;
 
   async function onSave() {
+    if (paradise && !g.pixEnabled) return toast.show('A Paradise só cobra no Pix: deixe o Pix ligado.', 'error');
     if (!g.pixEnabled && !g.cardOn) return toast.show('Deixe pelo menos um método de pagamento ativo.', 'error');
     const ok = await save('gateway');
     toast.show(ok ? 'Pagamento salvo.' : lastError.current || 'Não foi possível salvar.', ok ? 'ok' : 'error');
+  }
+
+  async function testKey() {
+    if (dirty) return toast.show('Salve a chave antes de testar.', 'error');
+    setTesting(true);
+    setTest(null);
+    setTest(await api('/api/admin/gateway-test', {}));
+    setTesting(false);
   }
 
   async function findProducts() {
@@ -57,19 +73,19 @@ export default function GatewayPage() {
   return (
     <div>
       <PageHeader icon={CreditCard} title="Pagamento" desc="Métodos aceitos no checkout, credenciais do gateway e confirmação automática de pagamento.">
-        <Pill tone={ready ? 'ok' : 'warn'}>{ready ? 'IronPay configurada' : 'Cobrança automática não conectada'}</Pill>
+        <Pill tone={ready ? 'ok' : 'warn'}>{ready ? `${name} configurada` : 'Cobrança automática não conectada'}</Pill>
       </PageHeader>
 
       <div className="mb-4">
         {ready ? (
-          <Notice tone="ok" title="O checkout cobra pela IronPay">O Pix sai com QR Code e copia e cola, o cartão é cobrado à vista e o pedido vira “Pago” sozinho.</Notice>
-        ) : iron ? (
-          <Notice tone="warn" title={dirty ? 'Salve para aplicar' : 'Falta o token da IronPay'}>Cole o token da API e salve. Até lá, o pedido entra como “Aguardando pagamento” e o cliente é orientado a falar com o suporte.</Notice>
+          <Notice tone="ok" title={`O checkout cobra pela ${name}`}>O Pix sai com QR Code e copia e cola{iron ? ', o cartão é cobrado à vista' : ''} e o pedido vira “Pago” sozinho.</Notice>
+        ) : auto ? (
+          <Notice tone="warn" title={dirty ? 'Salve para aplicar' : iron ? 'Falta o token da IronPay' : 'Falta a chave da Paradise'}>Cole {iron ? 'o token da API' : 'a chave secreta'} e salve. Até lá, o pedido entra como “Aguardando pagamento” e o cliente é orientado a falar com o suporte.</Notice>
         ) : (
           <Notice tone="warn" title="Este provedor não tem cobrança automática na loja">
           Hoje o pedido entra como “Aguardando pagamento” e o cliente é orientado a falar com o suporte.
           O pedido vira “Pago” quando o gateway chama o webhook abaixo ou quando você confirma manualmente em Pedidos.
-          Para gerar o Pix e cobrar o cartão na própria loja, use a IronPay.
+          Para gerar o Pix e cobrar o cartão na própria loja, use a IronPay ou a Paradise.
         </Notice>
         )}
       </div>
@@ -78,17 +94,25 @@ export default function GatewayPage() {
         <Card title="Métodos aceitos no checkout" desc="O cliente só consegue pagar com os métodos ligados." icon={Wallet}>
           <div className="divide-y divide-slate-100 -my-1">
             <Toggle icon={QrCode} label="Pix" desc="QR Code e copia e cola na hora." checked={!!g.pixEnabled} onChange={(v) => patch('gateway', { pixEnabled: v })} />
-            <Toggle icon={CreditCard} label="Cartão de crédito" desc={g.cardOn ? 'À vista, pago na própria loja.' : 'Desligado: aparece no checkout como “Indisponível no momento”.'} checked={!!g.cardOn} onChange={(v) => patch('gateway', { cardOn: v })} />
+            <Toggle icon={CreditCard} label="Cartão de crédito" desc={paradise ? 'A Paradise só cobra no Pix: no checkout o cartão aparece como “Indisponível no momento”.' : g.cardOn ? 'À vista, pago na própria loja.' : 'Desligado: aparece no checkout como “Indisponível no momento”.'} checked={!!g.cardOn && !paradise} onChange={(v) => (paradise ? toast.show('A Paradise só cobra no Pix.', 'error') : patch('gateway', { cardOn: v }))} />
           </div>
         </Card>
 
-        <Card title="Credenciais do gateway" desc="Guardadas só no servidor." icon={KeyRound} action={<Pill tone={g.secretKey ? 'ok' : 'off'}>{g.secretKey ? 'Chave salva' : 'Sem chave'}</Pill>}>
+        <Card title="Credenciais do gateway" desc="Guardadas só no servidor." icon={KeyRound} action={<Pill tone={key ? 'ok' : 'off'}>{key ? (dirty ? 'Salve para aplicar' : 'Chave salva') : 'Sem chave'}</Pill>}>
           <div className="space-y-4">
             <Select label="Provedor" value={g.provider} onChange={(v) => patch('gateway', { provider: v })}>
               {PROVIDERS.map((p) => <option key={p.v} value={p.v}>{p.l}</option>)}
             </Select>
-            {!iron && <Field label="Chave pública" value={g.publicKey} onChange={(v) => patch('gateway', { publicKey: v.trim() })} mono />}
-            <Field label={iron ? 'Token da API' : 'Chave secreta / access token'} type="password" value={g.secretKey} onChange={(v) => patch('gateway', { secretKey: v.trim() })} hint="Para trocar, apague o campo e cole a nova." />
+            {!auto && <Field label="Chave pública" value={g.publicKey} onChange={(v) => patch('gateway', { publicKey: v.trim() })} mono />}
+            {paradise ? (
+              <>
+                <Field label="Chave secreta" type="password" value={g.paradiseKey} placeholder="sk_…" onChange={(v) => patch('gateway', { paradiseKey: v.replace(/\s/g, '') })} hint="Na Paradise: Configurações e API → Chave Secreta (Secret Key). O produto não precisa estar cadastrado lá." />
+                {g.paradiseKey && !dirty && <Btn small variant="outline" icon={FlaskConical} busy={testing} onClick={testKey}>Testar a chave</Btn>}
+                {test && !dirty && <Notice tone={test.ok ? 'ok' : 'error'}>{test.ok ? `Chave certa. Conta: ${test.name}.` : test.error || 'Não foi possível testar a chave.'}</Notice>}
+              </>
+            ) : (
+              <Field label={iron ? 'Token da API' : 'Chave secreta / access token'} type="password" value={g.secretKey} onChange={(v) => patch('gateway', { secretKey: v.trim() })} hint="Para trocar, apague o campo e cole a nova." />
+            )}
             {iron && (
               <details className="rounded-xl border border-slate-200" open={!!(g.productHash || g.offerHash) || undefined}>
                 <summary className="cursor-pointer px-3.5 py-3 text-[13.5px] font-medium text-slate-700">Códigos de produto e oferta (opcional)</summary>
@@ -119,9 +143,9 @@ export default function GatewayPage() {
           </div>
         </Card>
 
-        {iron ? (
+        {auto ? (
           <Card title="Confirmação do pagamento" desc="Automática, sem nada para cadastrar." icon={Link2} className="lg:col-span-2" action={<Pill tone={/^https:/.test(cfg.store.siteUrl || origin) ? 'ok' : 'off'}>{/^https:/.test(cfg.store.siteUrl || origin) ? 'Aviso ligado' : 'Só consulta'}</Pill>}>
-            <p className="text-[13.5px] text-slate-600 leading-relaxed">Cada cobrança leva o endereço de aviso da loja. Quando a IronPay avisa, a loja consulta a cobrança na IronPay e só então marca o pedido como pago. Se o aviso não chegar, a loja confere os pedidos em aberto a cada 5 minutos. O aviso só funciona com o site publicado em https.</p>
+            <p className="text-[13.5px] text-slate-600 leading-relaxed">Cada cobrança leva o endereço de aviso da loja. Quando a {name} avisa, a loja consulta a cobrança na {name} e só então marca o pedido como pago. Se o aviso não chegar, a loja confere os pedidos em aberto a cada 5 minutos. O aviso só funciona com o site publicado em https.</p>
           </Card>
         ) : (
         <Card title="Webhook de confirmação" desc="O gateway avisa a loja quando um pagamento é aprovado." icon={Webhook} className="lg:col-span-2" action={<Pill tone={g.webhookSecret ? 'ok' : 'warn'}>{g.webhookSecret ? 'Segredo definido' : 'Sem segredo'}</Pill>}>

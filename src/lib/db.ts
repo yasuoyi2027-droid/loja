@@ -41,11 +41,12 @@ export type Order = {
   note?: string;
   payment: {
     method: 'pix' | 'card'; pixCode?: string; paidAt?: string;
-    gateway?: 'ironpay';
+    gateway?: 'ironpay' | 'paradise';
     txHash?: string; // cobrança atual no gateway
     txAt?: string;
+    txExpires?: string; // até quando o código Pix vale, quando o gateway informa
     txStatus?: 'paid' | 'pending' | 'failed' | 'refunded';
-    txOld?: string[]; // códigos Pix anteriores, que ainda podem ser pagos
+    txOld?: string[]; // códigos Pix anteriores, que ainda podem ser pagos (os da Paradise começam com "paradise:")
     txError?: string; // último problema, mostrado no painel
   };
   stockHeld?: boolean; // as unidades deste pedido estão fora do estoque
@@ -64,9 +65,10 @@ export type Order = {
 export type Config = {
   pixel: { metaId?: string; metaToken?: string; tiktokId?: string; utmifyToken?: string; events: Record<string, boolean> };
   gateway: {
-    provider: 'ironpay' | 'mercadopago' | 'pagarme' | 'asaas' | 'maree' | 'custom';
+    provider: 'ironpay' | 'paradise' | 'mercadopago' | 'pagarme' | 'asaas' | 'maree' | 'custom';
     publicKey?: string;
     secretKey?: string;
+    paradiseKey?: string; // separada: trocar de gateway não perde a chave do outro
     offerHash?: string; // IronPay: oferta e produto usados em toda cobrança
     productHash?: string;
     webhookSecret?: string;
@@ -219,7 +221,7 @@ export const DEFAULT_CONFIG: Config = {
     utmifyToken: '',
     events: { PageView: true, ViewContent: true, AddToCart: true, InitiateCheckout: true, AddPaymentInfo: true, Purchase: true, PurchaseOnPixGenerated: false },
   },
-  gateway: { provider: 'ironpay', publicKey: '', secretKey: '', offerHash: '', productHash: '', webhookSecret: '', pixEnabled: true, cardOn: false },
+  gateway: { provider: 'ironpay', publicKey: '', secretKey: '', paradiseKey: '', offerHash: '', productHash: '', webhookSecret: '', pixEnabled: true, cardOn: false },
   email: {
     resendApiKey: '',
     fromEmail: 'contato@achadinhoshow.com.br',

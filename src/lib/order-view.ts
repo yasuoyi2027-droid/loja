@@ -14,6 +14,7 @@ export async function orderView(order: Order, cfg: Config) {
     // Só existe código Pix quando o gateway de pagamento realmente gerar a cobrança.
     pixCode: pixCode || null,
     pixQr: pixCode ? await QRCode.toDataURL(pixCode, { margin: 1, width: 440 }).catch(() => null) : null,
+    pixUntil: (pixCode && order.payment.txExpires) || null,
     canMakePix: canMakePix(order, cfg),
     // cartão enviado ao banco e ainda sem resposta
     review: order.status === 'pix_pending' && order.payment.method === 'card' && order.payment.gateway === 'ironpay',

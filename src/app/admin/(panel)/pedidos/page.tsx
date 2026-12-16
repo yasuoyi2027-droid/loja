@@ -330,7 +330,7 @@ function Detail({ o, ship, busy, onStatus, onHold, onTracking, onCopy, onClose }
           </div>
         </div>
         {o.payment.txHash && (
-          <div className="text-[12.5px] text-slate-500 mt-2 break-all">IronPay: <span className="font-mono">{o.payment.txHash}</span> · {{ paid: 'pago', pending: 'aguardando', failed: 'recusado ou vencido', refunded: 'devolvido' }[o.payment.txStatus ?? 'pending']}</div>
+          <div className="text-[12.5px] text-slate-500 mt-2 break-all">{o.payment.gateway === 'paradise' ? 'Paradise' : 'IronPay'}: <span className="font-mono">{o.payment.txHash}</span> · {{ paid: 'pago', pending: 'aguardando', failed: 'recusado ou vencido', refunded: 'devolvido' }[o.payment.txStatus ?? 'pending']}</div>
         )}
         {o.payment.txError && <div className="text-[12.5px] text-rose-700 mt-2">{o.payment.txError}</div>}
         {o.payment.paidAt && <div className="text-[12.5px] text-emerald-700 mt-2 flex items-center gap-1.5"><BadgeCheck className="w-3.5 h-3.5" /> Pago em {fmtDateTime(o.payment.paidAt)}</div>}

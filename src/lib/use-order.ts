@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import { lastOrder } from './last-order';
+import { lastOrder, rememberOrder } from './last-order';
 import type { OrderView } from './order-view';
 
 /** Pedido da página de pagamento e da de obrigado. Enquanto não é pago, confere sozinho se o pagamento entrou. */
@@ -16,6 +16,7 @@ export function useOrder(id: string) {
       if (res.status === 404) return setState('notfound');
       const j = await res.json();
       if (!j.ok) return failed();
+      rememberOrder(j); // a página de obrigado abre com a situação nova, e não com a do checkout
       setOrder(j);
       setState('ok');
     } catch {

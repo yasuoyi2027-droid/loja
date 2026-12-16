@@ -10,6 +10,7 @@ import { checkCarrierDomain } from './carrier-domain';
 import { retryPurchases } from './meta-capi';
 import { retryUtmify } from './utmify';
 import { syncPayment } from './payments';
+import { canCheck } from './gateway';
 import { createBackup, listBackups } from './backup';
 import { cleanLimits } from './ratelimit';
 import { cleanVisits } from './visits';
@@ -69,15 +70,15 @@ async function shipPaid(cfg: Config, started: number) {
 async function runJobs() {
   const started = Date.now();
   const cfg = await DB.config.get();
-  const { store, email, gateway } = cfg;
+  const { store, email } = cfg;
   const open = await DB.orders.byStatus('pix_pending');
   // começa de um ponto sorteado: se o tempo acabar, não são sempre os mesmos que ficam de fora
   const at = Math.floor(Math.random() * open.length);
   for (const o of [...open.slice(at), ...open.slice(0, at)]) {
     if (Date.now() - started > BUDGET) break;
     const age = Date.now() - new Date(o.createdAt).getTime();
-    // confere na IronPay quem já tem cobrança: cobre o caso de o aviso de pagamento não chegar
-    if (o.payment.txHash && gateway.secretKey) {
+    // confere no gateway quem já tem cobrança: cobre o caso de o aviso de pagamento não chegar
+    if (o.payment.txHash && canCheck(cfg, o.payment.gateway)) {
       try { await syncPayment(o.id); } catch {
         // sem resposta: não cancela por enquanto um pedido que pode estar pago
         if (age < (store.expireDays + 1) * 24 * HOUR) continue;

@@ -2,22 +2,11 @@
 import crypto from 'node:crypto';
 import { DB, type Config, type Order } from './db';
 import { kvGet, kvSet } from './sqlite';
+import { cents, GatewayError, stateOf, type Tx } from './tx';
 
 const BASE = (process.env.IRONPAY_BASE_URL || 'https://api.ironpayapp.com.br/api/public/v1').replace(/\/+$/, '');
 
 export type Card = { number: string; holder: string; month: number; year: number; cvv: string };
-export type TxState = 'paid' | 'pending' | 'failed' | 'refunded';
-export type Tx = { hash: string; state: TxState; amount: number; pixCode: string };
-
-/**
- * rejected: a IronPay respondeu e recusou (nada foi cobrado).
- * auth: token recusado.
- * unknown: sem resposta confiável; no cartão, a cobrança pode ter acontecido.
- */
-export class IronPayError extends Error {
-  constructor(public kind: 'rejected' | 'auth' | 'unknown', message: string) { super(message); }
-}
-
 /** Pronta para cobrar: basta o token. Sem os códigos de produto e oferta no painel, a loja busca sozinha (`codesFor`). */
 export const ironpayReady = (cfg: Config) =>
   cfg.gateway.provider === 'ironpay' && !!cfg.gateway.secretKey;
@@ -39,30 +28,22 @@ async function call(method: 'GET' | 'POST', path: string, body?: unknown, timeou
     });
     json = await res.json().catch(() => null);
   } catch {
-    throw new IronPayError('unknown', 'A IronPay não respondeu.');
+    throw new GatewayError('unknown', 'A IronPay não respondeu.');
   }
-  if (res.status === 401 || res.status === 403) throw new IronPayError('auth', 'A IronPay recusou o token.');
+  if (res.status === 401 || res.status === 403) throw new GatewayError('auth', 'A IronPay recusou o token.');
   if (res.status >= 400 && res.status < 500) {
     const msg = typeof json?.message === 'string' ? json.message : typeof json?.error === 'string' ? json.error : '';
-    throw new IronPayError('rejected', `A IronPay recusou os dados (HTTP ${res.status})${msg ? `: ${msg.slice(0, 160)}` : '.'}`);
+    throw new GatewayError('rejected', `A IronPay recusou os dados (HTTP ${res.status})${msg ? `: ${msg.slice(0, 160)}` : '.'}`);
   }
-  if (!res.ok || !json || json.success === false) throw new IronPayError('unknown', `Resposta inesperada da IronPay (HTTP ${res.status}).`);
+  if (!res.ok || !json || json.success === false) throw new GatewayError('unknown', `Resposta inesperada da IronPay (HTTP ${res.status}).`);
   return json;
-}
-
-function stateOf(v: unknown): TxState {
-  const s = String(v ?? '').toLowerCase();
-  if (['paid', 'approved'].includes(s)) return 'paid';
-  if (['refunded', 'chargeback', 'chargedback', 'charged_back'].includes(s)) return 'refunded';
-  if (['canceled', 'cancelled', 'refused', 'declined', 'failed', 'expired', 'rejected'].includes(s)) return 'failed';
-  return 'pending';
 }
 
 // a criação devolve o objeto direto, com payment_status; a consulta devolve { data: { status } }
 function readTx(json: any): Tx {
   const d = json?.data && typeof json.data === 'object' ? json.data : json;
   const hash = String(d?.hash ?? '');
-  if (!/^[\w-]{3,80}$/.test(hash)) throw new IronPayError('unknown', 'A IronPay respondeu sem o código da transação.');
+  if (!/^[\w-]{3,80}$/.test(hash)) throw new GatewayError('unknown', 'A IronPay respondeu sem o código da transação.');
   return {
     hash,
     state: stateOf(d.payment_status ?? d.status),
@@ -70,8 +51,6 @@ function readTx(json: any): Tx {
     pixCode: typeof d.pix?.pix_qr_code === 'string' ? d.pix.pix_qr_code.trim() : '',
   };
 }
-
-export const cents = (n: number) => Math.round(n * 100);
 
 type Codes = { product: string; offer: string };
 const CODES = 'ironpay-codes';
@@ -93,12 +72,12 @@ async function codesFor(cfg: Config): Promise<Codes & { cached: boolean }> {
     all = (await listProducts()).filter((p) => p.offers.length > 0);
   } catch (e) {
     // nada foi cobrado ainda: nunca pode virar "unknown", que no cartão significa cobrança possível
-    throw new IronPayError(e instanceof IronPayError && e.kind === 'auth' ? 'auth' : 'rejected', `Não foi possível buscar o produto na IronPay. ${e instanceof IronPayError ? e.message : ''}`.trim());
+    throw new GatewayError(e instanceof GatewayError && e.kind === 'auth' ? 'auth' : 'rejected', `Não foi possível buscar o produto na IronPay. ${e instanceof GatewayError ? e.message : ''}`.trim());
   }
   const fits = all.filter((p) => (!product || p.hash === product) && (!offer || p.offers.some((f) => f.hash === offer)));
   const mine = fits.filter((p) => p.page && host(p.page) === host(cfg.store.siteUrl || ''));
   const p = mine.length === 1 ? mine[0] : fits.length === 1 ? fits[0] : null;
-  if (!p) throw new IronPayError('rejected', fits.length ? 'Há mais de um produto na IronPay: escolha qual usar em Pagamento.' : 'Nenhum produto com oferta na IronPay: cadastre o produto lá.');
+  if (!p) throw new GatewayError('rejected', fits.length ? 'Há mais de um produto na IronPay: escolha qual usar em Pagamento.' : 'Nenhum produto com oferta na IronPay: cadastre o produto lá.');
   const found = { product: p.hash, offer: offer || p.offers[0].hash };
   await kvSet(CODES, { key, ...found });
   return { ...found, cached: true };
@@ -130,7 +109,7 @@ export async function createTx(o: Order, postbackUrl: string, card?: Card): Prom
     ...(postbackUrl ? { postback_url: postbackUrl } : {}),
   }, card ? 45_000 : 20_000).catch(async (e) => {
     // produto ou oferta trocados na IronPay: esquece os guardados e busca de novo na próxima cobrança
-    if (codes.cached && e instanceof IronPayError && e.kind === 'rejected' && /hash|ofert|offer|produt|product/i.test(e.message)) await kvSet(CODES, null).catch(() => {});
+    if (codes.cached && e instanceof GatewayError && e.kind === 'rejected' && /hash|ofert|offer|produt|product/i.test(e.message)) await kvSet(CODES, null).catch(() => {});
     throw e;
   });
   return readTx(json);
