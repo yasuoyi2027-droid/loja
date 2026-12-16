@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
-import { track, type PixelLogEntry } from '@/lib/pixel';
+import { keepAdClick, track, type PixelLogEntry } from '@/lib/pixel';
 import { countVisit } from '@/lib/visit-client';
 
 /** Dispara PageView a cada página aberta e mostra o painel do modo de teste. */
@@ -19,6 +19,7 @@ export function PixelBoot() {
   }, []);
 
   useEffect(() => {
+    keepAdClick();
     track('PageView');
     countVisit('visit');
   }, [path]);

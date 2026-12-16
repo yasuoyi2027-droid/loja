@@ -7,6 +7,7 @@ import {
   SearchX, ShoppingBag, StickyNote, Truck, Undo2, User, X, type LucideIcon,
 } from 'lucide-react';
 import { api, Avatar, Badge, Btn, EmptyState, Loading, PageHeader, Segmented, Select, cardBase, cx, inputCls, money, useToast } from '@/components/admin/ui';
+import { AutoShip, type AutoShipCfg } from '@/components/admin/AutoShip';
 import { ORDER_STATUSES, STATUS_LABEL, STATUS_TONE, fmtDateTime, type OrderStatus } from '@/lib/tracking';
 import { KIND_LABEL, RETURN_LABEL } from '@/lib/returns';
 import type { Order } from '@/lib/db';
@@ -62,6 +63,7 @@ export default function PedidosPage() {
 function Pedidos() {
   const sp = useSearchParams();
   const [orders, setOrders] = useState<Order[] | null>(null);
+  const [ship, setShip] = useState<AutoShipCfg>({ autoShip: false, autoShipHour: 18 });
   const [error, setError] = useState('');
   const [q, setQ] = useState(sp.get('q') || '');
   const [tab, setTab] = useState<Tab>((sp.get('status') as OrderStatus) || 'all');
@@ -77,6 +79,7 @@ function Pedidos() {
     setRefreshing(false);
     if (!j.ok) return setError(j.error || 'Não foi possível carregar os pedidos.');
     setOrders(j.orders);
+    if (j.autoShip) setShip(j.autoShip);
   }
   useEffect(() => { load(); }, []);
 
@@ -124,6 +127,7 @@ function Pedidos() {
       : status === 'paid' && o.status === 'pix_pending' ? `Marcar ${o.id} como PAGO manualmente? Faça isso só se confirmou o recebimento de ${money(o.total)}. O cliente será avisado por e-mail.`
       : status === 'delivered' ? `Confirmar que o pedido ${o.id} foi ENTREGUE ao cliente?`
       : ['paid', 'shipped', 'delivered'].includes(o.status) && status === 'pix_pending' ? `Voltar ${o.id} para "aguardando pagamento"?`
+      : o.status === 'shipped' && status === 'paid' ? `Voltar ${o.id} para "pago"? A postagem sai do rastreio e o envio automático fica pausado neste pedido.`
       : '';
     if (warn && !window.confirm(warn)) return;
     update(o.id, { status }, `Status: ${STATUS_LABEL[status]}.`);
@@ -214,7 +218,8 @@ function Pedidos() {
             {open && (
               <Detail
                 key={open.id + open.status + (open.trackingCode || '')}
-                o={open} busy={busy} onStatus={changeStatus} onClose={() => setOpenId(null)}
+                o={open} ship={ship} busy={busy} onStatus={changeStatus} onClose={() => setOpenId(null)}
+                onHold={(hold) => update(open.id, { holdShip: hold }, hold ? 'Envio automático pausado neste pedido.' : 'Envio automático ligado de novo.')}
                 onTracking={(code) => update(open.id, { trackingCode: code }, code ? 'Código de rastreio salvo.' : 'Código removido.')}
                 onCopy={(t) => { navigator.clipboard.writeText(t).then(() => toast.show('Copiado.'), () => toast.show('Não foi possível copiar.', 'error')); }}
               />
@@ -227,8 +232,8 @@ function Pedidos() {
   );
 }
 
-function Detail({ o, busy, onStatus, onTracking, onCopy, onClose }: {
-  o: Order; busy: boolean; onStatus: (o: Order, s: OrderStatus) => void; onTracking: (code: string) => void; onCopy: (t: string) => void; onClose: () => void;
+function Detail({ o, ship, busy, onStatus, onHold, onTracking, onCopy, onClose }: {
+  o: Order; ship: AutoShipCfg; busy: boolean; onStatus: (o: Order, s: OrderStatus) => void; onHold: (hold: boolean) => void; onTracking: (code: string) => void; onCopy: (t: string) => void; onClose: () => void;
 }) {
   const [code, setCode] = useState(o.trackingCode || '');
   const a = o.address;
@@ -264,8 +269,9 @@ function Detail({ o, busy, onStatus, onTracking, onCopy, onClose }: {
           </div>
         )}
         {o.status === 'paid' && (
-          <div>
+          <div className="space-y-2.5">
             <Btn icon={Truck} busy={busy} onClick={() => onStatus(o, 'shipped')}>Marcar como enviado</Btn>
+            <AutoShip o={o} cfg={ship} busy={busy} onHold={onHold} />
           </div>
         )}
         {o.status === 'shipped' && <Btn icon={PackageCheck} busy={busy} onClick={() => onStatus(o, 'delivered')}>Marcar como entregue</Btn>}

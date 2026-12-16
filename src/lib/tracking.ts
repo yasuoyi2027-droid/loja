@@ -84,6 +84,32 @@ export function deliveryTerm(events: { date: string; status: string }[] | undefi
   return { start, limit, day: Math.min(totalDays, Math.max(1, Math.ceil((now - start) / 864e5))), total: totalDays, late: now > limit };
 }
 
+// Feriados nacionais de data fixa (MM-DD): nesses dias e aos domingos não há postagem
+const HOLIDAYS = ['01-01', '04-21', '05-01', '09-07', '10-12', '11-02', '11-15', '11-20', '12-25'];
+const SP = 3 * 36e5; // Brasília é UTC-3 o ano inteiro
+
+/** Dia seguinte ao pagamento, no horário escolhido (Brasília). Domingo e feriado passam para o próximo dia. */
+export function nextPosting(paidAt: string, hour: number): number {
+  const d = new Date(new Date(paidAt).getTime() - SP);
+  if (isNaN(d.getTime())) return NaN;
+  do d.setUTCDate(d.getUTCDate() + 1); while (d.getUTCDay() === 0 || HOLIDAYS.includes(d.toISOString().slice(5, 10)));
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), hour) + SP;
+}
+
+export type ShipPlan = { state: 'due' | 'held' | 'missed'; at: number };
+type Shippable = { status: string; holdShip?: boolean; payment: { paidAt?: string; txStatus?: string }; returns?: { status: string }[] };
+
+/**
+ * Envio automático de um pedido pago. null = não se aplica (desligado, não pago, estornado ou com troca/devolução em andamento).
+ * `missed`: a hora passou há mais de 2 dias (pedido antigo). Fica para marcar à mão, para não registrar postagem com data errada.
+ */
+export function shipPlan(o: Shippable, c: { autoShip: boolean; autoShipHour: number }, now = Date.now()): ShipPlan | null {
+  if (!c.autoShip || o.status !== 'paid' || !o.payment.paidAt || o.payment.txStatus === 'refunded' || o.returns?.some((r) => r.status !== 'recusado')) return null;
+  const at = nextPosting(o.payment.paidAt, c.autoShipHour);
+  if (isNaN(at)) return null;
+  return { at, state: o.holdShip ? 'held' : now - at > 2 * 864e5 ? 'missed' : 'due' };
+}
+
 export const fmtDateTime = (iso: string) => {
   const d = new Date(iso);
   if (isNaN(d.getTime())) return iso;

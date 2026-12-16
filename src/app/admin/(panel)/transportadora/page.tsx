@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { AtSign, Building2, CalendarClock, Code2, ExternalLink, FlaskConical, Globe, KeyRound, MapPin, PackagePlus, Phone, PlugZap, Trash2, Truck, Type } from 'lucide-react';
-import { api, Btn, Card, CopyBtn, Field, Loading, Notice, PageHeader, Pill, SaveBar, cx, inputCls, useConfig, useToast } from '@/components/admin/ui';
+import { AtSign, Building2, CalendarClock, Code2, ExternalLink, FlaskConical, Globe, KeyRound, MapPin, PackageCheck, PackagePlus, Phone, PlugZap, Trash2, Truck, Type } from 'lucide-react';
+import { api, Btn, Card, CopyBtn, Field, Loading, Notice, PageHeader, Pill, SaveBar, Toggle, cx, inputCls, useConfig, useToast } from '@/components/admin/ui';
 import { cleanDomain, validDomain } from '@/lib/carrier-url';
 import { fmtCnpj, fmtPhone, onlyDigits, validCnpj } from '@/lib/validators';
 
@@ -63,6 +63,19 @@ export default function TransportadoraAdmin() {
               hint="Aparece no site e recebe as respostas dos e-mails de rastreio. Para ter caixa de entrada, veja E-mails." />
             <Field icon={CalendarClock} label="Prazo máximo de entrega (dias)" type="number" value={c.totalDays} onChange={(v) => patch('carrier', { totalDays: v })}
               hint="Aparece no checkout, nos e-mails e no site da transportadora." />
+            <div className="border-t border-slate-100 pt-1">
+              <Toggle icon={PackageCheck} label="Marcar como enviado automaticamente" desc="No dia seguinte ao pagamento. Domingo e feriado nacional passam para o próximo dia. O cliente recebe o e-mail de postagem e o prazo começa a contar."
+                checked={!!c.autoShip} onChange={(v) => patch('carrier', { autoShip: v })} />
+              {c.autoShip && (
+                <label className="flex flex-wrap items-center gap-2 pb-1 text-[13.5px] text-slate-700">
+                  A partir das
+                  <select value={c.autoShipHour} onChange={(ev) => patch('carrier', { autoShipHour: Number(ev.target.value) })} className={cx(inputCls, 'w-auto cursor-pointer')}>
+                    {Array.from({ length: 15 }, (_, i) => i + 8).map((h) => <option key={h} value={h}>{h}h</option>)}
+                  </select>
+                  <span className="text-[12.5px] text-slate-500">Escolha uma hora em que tudo já foi postado.</span>
+                </label>
+              )}
+            </div>
           </div>
         </Card>
 

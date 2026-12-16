@@ -3,6 +3,7 @@ import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { ExternalLink, History, PackageCheck, PackageSearch, Plus, RefreshCw, Route, Search, Truck } from 'lucide-react';
 import { api, Avatar, Badge, Btn, Card, EmptyState, Label, Loading, Notice, PageHeader, cx, inputCls, useToast } from '@/components/admin/ui';
+import { AutoShip, type AutoShipCfg } from '@/components/admin/AutoShip';
 import { STATUS_LABEL, STATUS_TONE, TRACKING_STAGES, deliveryTerm, fmtDateTime } from '@/lib/tracking';
 import type { Order } from '@/lib/db';
 
@@ -25,6 +26,7 @@ function RastreioAdmin() {
   const sp = useSearchParams();
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [maxDays, setMaxDays] = useState(45);
+  const [ship, setShip] = useState<AutoShipCfg>({ autoShip: false, autoShipHour: 18 });
   const [error, setError] = useState('');
   const [selId, setSelId] = useState<string | null>(sp.get('id'));
   const [q, setQ] = useState('');
@@ -38,6 +40,7 @@ function RastreioAdmin() {
     if (!j.ok) return setError(j.error || 'Não foi possível carregar os pedidos.');
     setOrders(j.orders);
     if (j.maxDays) setMaxDays(j.maxDays);
+    if (j.autoShip) setShip(j.autoShip);
   }
   useEffect(() => { load(); }, []);
 
@@ -82,7 +85,7 @@ function RastreioAdmin() {
       <PageHeader
         icon={Route}
         title="Rastreio"
-        desc="O código de rastreio é gerado junto com o pedido. Lance aqui as movimentações: o cliente vê no site da transportadora exatamente o que estiver registrado — nada avança sozinho."
+        desc="O código de rastreio é gerado junto com o pedido. Lance aqui as movimentações: o cliente vê no site da transportadora exatamente o que estiver registrado."
       >
         <Btn variant="outline" icon={RefreshCw} onClick={load}>Atualizar</Btn>
       </PageHeader>
@@ -112,7 +115,7 @@ function RastreioAdmin() {
             </div>
             <div className="mt-3 flex items-center gap-3">
               <Btn onClick={saveBulk} busy={busy}>Salvar códigos</Btn>
-              <span className="text-[12.5px] text-slate-500">Salvar o código não avisa o cliente. O e-mail sai quando você marca o pedido como enviado.</span>
+              <span className="text-[12.5px] text-slate-500">Salvar o código não avisa o cliente. O e-mail sai quando o pedido é marcado como enviado.</span>
             </div>
           </>
         )}
@@ -144,7 +147,7 @@ function RastreioAdmin() {
         {!sel ? (
           <Card><EmptyState icon={Route} title="Selecione um pedido" desc="Escolha um pedido na lista para informar o código e lançar as movimentações." /></Card>
         ) : (
-          <OrderTracking key={sel.id} o={sel} maxDays={maxDays} busy={busy} act={act} />
+          <OrderTracking key={sel.id} o={sel} maxDays={maxDays} ship={ship} busy={busy} act={act} />
         )}
       </div>
       {toast.node}
@@ -160,7 +163,7 @@ function Term({ o, maxDays }: { o: Order; maxDays: number }) {
   return <span className={cx('text-[12px] font-medium', t.late ? 'text-rose-700' : near ? 'text-amber-700' : 'text-slate-500')}>{t.late ? 'prazo vencido' : `dia ${t.day} de ${t.total}`}</span>;
 }
 
-function OrderTracking({ o, maxDays, busy, act }: { o: Order; maxDays: number; busy: boolean; act: (body: Record<string, unknown>, okMsg: string) => Promise<boolean> }) {
+function OrderTracking({ o, maxDays, ship, busy, act }: { o: Order; maxDays: number; ship: AutoShipCfg; busy: boolean; act: (body: Record<string, unknown>, okMsg: string) => Promise<boolean> }) {
   const [code, setCode] = useState(o.trackingCode || '');
   const [stage, setStage] = useState<string>('');
   const [custom, setCustom] = useState('');
@@ -205,6 +208,8 @@ function OrderTracking({ o, maxDays, busy, act }: { o: Order; maxDays: number; b
         {o.status === 'paid' && <Btn icon={Truck} busy={busy} onClick={() => act({ status: 'shipped' }, 'Pedido marcado como enviado.')}>Marcar como enviado</Btn>}
         {o.status === 'shipped' && <Btn icon={PackageCheck} busy={busy} onClick={() => { if (window.confirm('Confirmar que o pedido foi ENTREGUE ao cliente?')) act({ status: 'delivered' }, 'Pedido marcado como entregue.'); }}>Marcar como entregue</Btn>}
       </div>
+
+      <div className="mt-3 empty:hidden"><AutoShip o={o} cfg={ship} busy={busy} onHold={(hold) => act({ holdShip: hold }, hold ? 'Envio automático pausado neste pedido.' : 'Envio automático ligado de novo.')} /></div>
 
       <div className="mt-6 pt-5 border-t border-slate-100">
         <h3 className="text-[14px] font-semibold text-slate-900 flex items-center gap-2"><Plus className="w-4 h-4 text-slate-400" /> Nova movimentação</h3>

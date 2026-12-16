@@ -11,6 +11,7 @@ export const dynamic = 'force-dynamic';
 const mask = (v?: string) => (v ? '••••••••••••' + (v.length >= 12 ? v.slice(-4) : '') : '');
 const publicView = (c: Config) => ({
   ...c,
+  pixel: { ...c.pixel, metaToken: mask(c.pixel.metaToken) },
   gateway: { ...c.gateway, secretKey: mask(c.gateway.secretKey), webhookSecret: mask(c.gateway.webhookSecret) },
   email: { ...c.email, resendApiKey: mask(c.email.resendApiKey) },
   carrier: { ...c.carrier, apiKey: mask(c.carrier.apiKey), inboundKeyHash: undefined },
@@ -26,7 +27,7 @@ const int = (v: unknown, min: number, max: number, label: string) => {
 };
 /** Valor mascarado sem alteração mantém a chave atual; chave nova precisa vir inteira. */
 const secret = (v: unknown, current: string | undefined, label: string) => {
-  const s = text(v, 400);
+  const s = text(v, 1000);
   if (s === mask(current)) return current ?? '';
   if (s.includes('•')) throw new Invalid(`${label}: apague o campo inteiro e cole a chave nova.`);
   return s;
@@ -57,7 +58,10 @@ function clean(body: any, cur: Config, host: string) {
     if (tiktokId && !/^[A-Z0-9]{10,40}$/.test(tiktokId)) throw new Invalid('ID do TikTok Pixel inválido: use só letras e números.');
     const events: Record<string, boolean> = {};
     for (const k of Object.keys(cur.pixel.events)) events[k] = bool(body.pixel.events?.[k]);
-    out.pixel = { metaId, tiktokId, events };
+    const metaToken = body.pixel.metaToken === undefined ? cur.pixel.metaToken ?? '' : secret(body.pixel.metaToken, cur.pixel.metaToken, 'Token do Meta');
+    if (metaToken && !/^[A-Za-z0-9_|-]{40,900}$/.test(metaToken)) throw new Invalid('Token do Meta inválido: cole ele inteiro, sem espaços. Costuma começar com EAA.');
+    if (metaToken && !metaId) throw new Invalid('Para usar o token, preencha também o ID do Meta Pixel.');
+    out.pixel = { metaId, metaToken: track('token do Meta', metaToken, cur.pixel.metaToken), tiktokId, events };
   }
   if (body.gateway) {
     const g = body.gateway;
@@ -100,6 +104,7 @@ function clean(body: any, cur: Config, host: string) {
     if (domain && (domain === cleanDomain(cur.store.siteUrl) || domain === host)) throw new Invalid('Este é o endereço da loja. Use outro domínio para a transportadora.');
     out.carrier = {
       domain, domainOn: domain === cur.carrier.domain && !!cur.carrier.domainOn, name, cnpj, phone, sacEmail, address: text(c.address, 200), baseUrl: url(c.baseUrl, 'URL base da API'), totalDays: int(c.totalDays, 1, 180, 'Prazo máximo de entrega'),
+      autoShip: c.autoShip === undefined ? cur.carrier.autoShip : bool(c.autoShip), autoShipHour: int(c.autoShipHour ?? cur.carrier.autoShipHour, 8, 22, 'Horário do envio automático'),
       apiKey: track('chave da transportadora', secret(c.apiKey, cur.carrier.apiKey, 'Chave da API'), cur.carrier.apiKey),
     };
   }

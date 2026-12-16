@@ -2,6 +2,7 @@
 import { DB, makeTrackingCode, newEventId, type Order } from './db';
 import type { OrderStatus, TrackingEvent } from './tracking';
 import { markVisit } from './visits';
+import { sendPurchase } from './meta-capi';
 import { sendEmail, type SendResult } from './email';
 import { mailCode, mailDelivered, mailMovement, mailNewSale, mailPaid, mailReceived, mailShipped, type Mail } from './email-templates';
 
@@ -41,8 +42,14 @@ export async function setOrderStatus(id: string, status: OrderStatus, opt: { onl
     const patch: Partial<Order> = { status, ...opt.extra };
     if (status !== 'canceled') patch.expired = false;
     if (!order.trackingCode && code) patch.trackingCode = code;
+    // marcado como enviado por engano: sai a postagem registrada e o envio automático não repete
+    if (order.status === 'shipped' && status === 'paid') {
+      patch.holdShip = true;
+      patch.progressAt = patch.termWarned = undefined;
+      patch.events = (order.events ?? []).filter((e) => !(e.source === 'system' && e.status === SYSTEM_EVENT.shipped));
+    }
     const label = SYSTEM_EVENT[status];
-    if (label && !(order.events ?? []).some((e) => e.status === label)) patch.events = addEvent(order, { date: now, status: label, source: 'system' });
+    if (label && !(order.events ?? []).some((e) => e.status === label)) patch.events = addEvent({ ...order, ...patch }, { date: now, status: label, source: 'system' });
     if (status === 'paid' && !order.payment.paidAt) patch.payment = { ...order.payment, paidAt: now };
     return patch;
   });
@@ -50,10 +57,13 @@ export async function setOrderStatus(id: string, status: OrderStatus, opt: { onl
   const { order: updated, changed } = res;
   if (!changed) return { order: updated, email: 'none', changed };
   if (status === 'paid' && updated.visit) await markVisit(updated.visit, 'paid').catch((e) => console.error('[funil]', e));
+  if (status === 'paid') await sendPurchase(id).catch((e) => console.error('[meta]', e));
 
   const cfg = await DB.config.get();
   const tpl = cfg.email.templates;
   if (status !== 'paid' && status !== 'shipped' && status !== 'delivered') return { order: updated, email: 'none', changed };
+  // voltou de enviado para pago: o cliente já tem o recibo e o código
+  if (status === 'paid' && (before.status === 'shipped' || before.status === 'delivered')) return { order: updated, email: 'none', changed };
   const mails: Mail[] = [];
   if (status === 'paid') {
     if (tpl.paid) mails.push(mailPaid(updated, cfg)); // loja: recibo da compra

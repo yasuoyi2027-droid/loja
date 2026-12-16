@@ -51,11 +51,14 @@ export type Order = {
   progressAt?: string; // último aviso automático de prazo enviado ao cliente
   termWarned?: 'near' | 'late'; // a loja já foi avisada de que o prazo está acabando ou acabou
   returns?: ReturnRequest[];
+  ad?: { fbp?: string; fbc?: string; ip?: string; ua?: string }; // para avisar a compra ao Meta; apagado depois do envio
+  metaSentAt?: string; // compra já avisada ao Meta pelo servidor
+  holdShip?: boolean; // não marcar como enviado sozinho
   visit?: { day: string; id: string }; // visita que gerou o pedido, para o funil
 };
 
 export type Config = {
-  pixel: { metaId?: string; tiktokId?: string; events: Record<string, boolean> };
+  pixel: { metaId?: string; metaToken?: string; tiktokId?: string; events: Record<string, boolean> };
   gateway: {
     provider: 'ironpay' | 'mercadopago' | 'pagarme' | 'asaas' | 'maree' | 'custom';
     publicKey?: string;
@@ -80,6 +83,8 @@ export type Config = {
     baseUrl?: string;
     apiKey?: string;
     totalDays: number;
+    autoShip: boolean; // marca como enviado no dia seguinte ao pagamento
+    autoShipHour: number; // a partir de que hora (Brasília)
     cnpj?: string;
     address?: string;
     phone?: string; // DDD + número, só dígitos. Vazio = usa o contato da loja
@@ -141,6 +146,7 @@ export const DEFAULT_REVIEWS: ReviewData = {
 export const DEFAULT_CONFIG: Config = {
   pixel: {
     metaId: '',
+    metaToken: '',
     tiktokId: '',
     events: { PageView: true, ViewContent: true, AddToCart: true, InitiateCheckout: true, AddPaymentInfo: true, Purchase: true, PurchaseOnPixGenerated: false },
   },
@@ -153,7 +159,7 @@ export const DEFAULT_CONFIG: Config = {
     templates: { received: true, reminder: true, paid: true, code: true, shipped: true, movement: true, progress: true, delivered: true, newSale: true },
     progressDays: 7,
   },
-  carrier: { name: 'Transportadora RN', baseUrl: '', apiKey: '', totalDays: 45, cnpj: '00021607000158', address: 'Rua Padre Taddei, 10 - Pari, São Paulo - SP, 03028-020', phone: '11972182122', sacEmail: 'sac@transportadorarns.shop', domain: 'transportadorarns.shop', domainOn: false, inboundKeyHash: '', inboundKeyHint: '' },
+  carrier: { name: 'Transportadora RN', baseUrl: '', apiKey: '', totalDays: 45, autoShip: true, autoShipHour: 18, cnpj: '00021607000158', address: 'Rua Padre Taddei, 10 - Pari, São Paulo - SP, 03028-020', phone: '11972182122', sacEmail: 'sac@transportadorarns.shop', domain: 'transportadorarns.shop', domainOn: false, inboundKeyHash: '', inboundKeyHint: '' },
   store: {
     name: 'AchadinhoShow',
     supportEmail: 'suporte@achadinhoshow.com.br',

@@ -90,7 +90,21 @@ function loadTiktok(id: string) {
 const OPT_OUT = 'as-pixel-off';
 /** O cliente desligou a medição neste aparelho (botão em /privacidade)? */
 export const pixelOptedOut = () => { try { return localStorage.getItem(OPT_OUT) === '1'; } catch { return false; } };
-export const setPixelOptOut = (off: boolean) => { try { if (off) localStorage.setItem(OPT_OUT, '1'); else localStorage.removeItem(OPT_OUT); } catch {} };
+export const setPixelOptOut = (off: boolean) => { try { if (off) { localStorage.setItem(OPT_OUT, '1'); localStorage.removeItem('as-fbc'); } else localStorage.removeItem(OPT_OUT); } catch {} };
+
+const CLICK = 'as-fbc';
+const cookie = (name: string) => document.cookie.split('; ').find((c) => c.startsWith(`${name}=`))?.slice(name.length + 1);
+/** Guarda o clique do anúncio (fbclid) no formato do Meta, para quando o pixel estiver bloqueado. */
+export function keepAdClick() {
+  try {
+    const id = new URLSearchParams(window.location.search).get('fbclid');
+    if (id && !pixelOptedOut()) localStorage.setItem(CLICK, `fb.1.${Date.now()}.${id}`);
+  } catch {}
+}
+/** De qual anúncio o cliente veio, para o aviso de compra feito pelo servidor. Nada se ele desligou a medição. */
+export function adInfo() {
+  try { return pixelOptedOut() ? undefined : { fbp: cookie('_fbp'), fbc: cookie('_fbc') ?? localStorage.getItem(CLICK) ?? undefined }; } catch { return undefined; }
+}
 
 /** Carrega os scripts dos pixels configurados (uma vez por visita). */
 export function initPixels(): Promise<PixelConfig> {

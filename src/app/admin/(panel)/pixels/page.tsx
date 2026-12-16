@@ -1,8 +1,10 @@
 'use client';
+import { useEffect, useState } from 'react';
 import {
-  Activity, BadgeCheck, ClipboardCheck, CreditCard, ExternalLink, Eye, FlaskConical, Hash, PackageSearch, QrCode, ShoppingCart, type LucideIcon,
+  Activity, BadgeCheck, ClipboardCheck, CreditCard, ExternalLink, Eye, FlaskConical, Hash, KeyRound, PackageSearch, QrCode, ShoppingCart, type LucideIcon,
 } from 'lucide-react';
-import { Btn, Card, Field, Loading, Notice, PageHeader, Pill, SaveBar, Switch, cardBase, cx, useConfig, useToast } from '@/components/admin/ui';
+import { api, Btn, Card, Field, Loading, Notice, PageHeader, Pill, SaveBar, Switch, cardBase, cx, inputCls, useConfig, useToast } from '@/components/admin/ui';
+import { fmtDateTime } from '@/lib/tracking';
 
 const isMeta = (v: string) => /^\d{8,20}$/.test(v);
 const isTiktok = (v: string) => /^[A-Z0-9]{10,40}$/.test(v);
@@ -21,7 +23,7 @@ export default function PixelsPage() {
   const toast = useToast();
   if (!cfg) return <Loading error={error} retry={reload} />;
 
-  const p = cfg.pixel as { metaId?: string; tiktokId?: string; events: Record<string, boolean> };
+  const p = cfg.pixel as { metaId?: string; metaToken?: string; tiktokId?: string; events: Record<string, boolean> };
   const metaId = (p.metaId || '').trim();
   const tiktokId = (p.tiktokId || '').trim();
   const metaBad = !!metaId && !isMeta(metaId);
@@ -73,6 +75,12 @@ export default function PixelsPage() {
             ok={isMeta(metaId) ? 'Formato válido.' : undefined}
             hint="Só os números, sem espaços."
           />
+          <div className="mt-4"><Field
+            label="Token de acesso (API de Conversões)" icon={KeyRound} type="password" mono placeholder="EAA…"
+            value={p.metaToken} onChange={(v) => patch('pixel', { metaToken: v.replace(/\s/g, '') })}
+            hint="No mesmo pixel: Configurações → API de Conversões → Gerar token de acesso. Com ele, a compra paga chega ao Meta mesmo se o cliente fechar a página."
+          /></div>
+          {p.metaToken && !dirty && <TokenTest />}
         </Platform>
 
         <Platform
@@ -125,7 +133,7 @@ export default function PixelsPage() {
           </ol>
           <p className="mt-5 pt-4 border-t border-slate-100 text-[12.5px] text-slate-500 leading-relaxed">
             No TikTok o evento de compra chega com o nome <code className="font-mono text-slate-700">CompletePayment</code>, que é o padrão da plataforma.
-            O <code className="font-mono text-slate-700">Purchase</code> sai do navegador do cliente na página do pedido: se ele fechar a página antes de pagar, o evento sai quando ele voltar a ela.
+            O <code className="font-mono text-slate-700">Purchase</code> sai do navegador do cliente na página do pedido: se ele fechar a página antes de pagar, o evento sai quando ele voltar a ela. Com o token do Meta salvo, o servidor também avisa o Meta na hora do pagamento, e os dois contam como uma venda só.
           </p>
         </Card>
 
@@ -175,6 +183,35 @@ export default function PixelsPage() {
 
       <SaveBar dirty={dirty} saving={saving} onSave={onSave} onDiscard={reload} />
       {toast.node}
+    </div>
+  );
+}
+
+/** Último envio de compra pelo servidor e teste com o código do Gerenciador de Eventos. */
+function TokenTest() {
+  const [last, setLast] = useState<{ at: string; ok: boolean; error?: string } | null>(null);
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [res, setRes] = useState<{ ok: boolean; error?: string } | null>(null);
+  useEffect(() => { api('/api/admin/test-meta').then((j) => { if (j.ok) setLast(j.last); }); }, []);
+  async function test() {
+    setBusy(true);
+    setRes(null);
+    setRes(await api('/api/admin/test-meta', { code }));
+    setBusy(false);
+  }
+  return (
+    <div className="mt-4 space-y-3">
+      {last && <Notice tone={last.ok ? 'ok' : 'error'}>{last.ok ? 'Última compra avisada ao Meta em ' : 'A última compra não chegou ao Meta em '}{fmtDateTime(last.at)}.{last.error ? ` ${last.error}` : ''}</Notice>}
+      <div>
+        <div className="text-[13px] font-medium text-slate-700 mb-1.5">Testar o token</div>
+        <div className="flex gap-2">
+          <input value={code} onChange={(e) => setCode(e.target.value.trim().toUpperCase())} placeholder="TEST12345" aria-label="Código de teste do Meta" className={cx(inputCls, 'flex-1 min-w-0 font-mono text-[13px]')} />
+          <Btn variant="dark" icon={FlaskConical} busy={busy} disabled={!code} onClick={test}>Testar</Btn>
+        </div>
+        <p className="text-[12px] text-slate-500 mt-1.5 leading-snug">O código fica em Gerenciador de Eventos → Testar eventos. O teste não entra nos relatórios.</p>
+      </div>
+      {res && <Notice tone={res.ok ? 'ok' : 'error'}>{res.ok ? 'O Meta recebeu o teste. Ele aparece em “Testar eventos” em alguns segundos.' : res.error || 'Não foi possível testar.'}</Notice>}
     </div>
   );
 }

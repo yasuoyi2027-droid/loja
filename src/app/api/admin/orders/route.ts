@@ -9,7 +9,8 @@ const cleanCode = (v: unknown) => String(v ?? '').trim().toUpperCase().replace(/
 
 export async function GET() {
   if (!(await isAdmin())) return bad('não autorizado', 401);
-  return NextResponse.json({ ok: true, orders: await DB.orders.list(), maxDays: (await DB.config.get()).carrier.totalDays });
+  const { carrier } = await DB.config.get();
+  return NextResponse.json({ ok: true, orders: await DB.orders.list(), maxDays: carrier.totalDays, autoShip: { autoShip: carrier.autoShip, autoShipHour: carrier.autoShipHour } });
 }
 
 export async function POST(req: Request) {
@@ -43,6 +44,9 @@ export async function POST(req: Request) {
     }
     await DB.orders.update(id, { trackingCode: code || undefined });
   }
+
+  // segurar ou liberar o envio automático
+  if (typeof body.holdShip === 'boolean') await DB.orders.update(id, { holdShip: body.holdShip });
 
   let email: string = 'none';
 

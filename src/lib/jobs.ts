@@ -1,12 +1,13 @@
 // Tarefas automáticas: conferir pagamentos, cancelar pedidos vencidos, lembrar o cliente e fazer a cópia diária.
 // Servidor ligado direto: a cada 5 minutos. Na Vercel: as visitas à loja e ao painel acionam (no máximo a cada 5 minutos),
 // e uma chamada diária (vercel.json) garante que rodem mesmo sem visitas.
-import { DB, type Config } from './db';
+import { DB, type Config, type Order } from './db';
 import { setOrderStatus } from './orders';
 import { sendEmail } from './email';
 import { mailNotice, mailProgress, mailReminder } from './email-templates';
-import { deliveryTerm } from './tracking';
+import { deliveryTerm, shipPlan } from './tracking';
 import { checkCarrierDomain } from './carrier-domain';
+import { retryPurchases } from './meta-capi';
 import { syncPayment } from './payments';
 import { createBackup, listBackups } from './backup';
 import { cleanLimits } from './ratelimit';
@@ -47,6 +48,23 @@ async function followDeliveries(cfg: Config, started: number) {
   }
 }
 
+/** Pedidos pagos ontem: marca como enviados na hora combinada, avisa o cliente e manda a lista para a loja conferir. */
+async function shipPaid(cfg: Config, started: number) {
+  const sent: string[] = [];
+  const due = (o: Order) => shipPlan(o, cfg.carrier)?.state === 'due' && shipPlan(o, cfg.carrier)!.at <= Date.now();
+  for (const o of await DB.orders.byStatus('paid')) {
+    if (Date.now() - started > BUDGET) break;
+    if (!due(o)) continue;
+    const r = await setOrderStatus(o.id, 'shipped', { only: due });
+    if (r.changed && r.order) sent.push(`${r.order.trackingCode} · ${r.order.customer.name}, ${r.order.address.city}/${r.order.address.state}`);
+  }
+  if (!sent.length || !cfg.email.notifyEmail) return;
+  await sendEmail(cfg.email.notifyEmail, mailNotice(cfg,
+    sent.length === 1 ? '1 pedido marcado como enviado' : `${sent.length} pedidos marcados como enviados`,
+    `${sent.join('\n')}\n\nAlgum não foi postado? Em Pedidos, volte o status dele para Pago: a postagem sai do rastreio e ele só segue quando você marcar.`,
+    '/admin/pedidos'));
+}
+
 async function runJobs() {
   const started = Date.now();
   const cfg = await DB.config.get();
@@ -66,7 +84,7 @@ async function runJobs() {
       if ((await DB.orders.get(o.id))?.status !== 'pix_pending') continue;
     }
     if (store.expireDays > 0 && age > store.expireDays * 24 * HOUR) {
-      await setOrderStatus(o.id, 'canceled', { only: (c) => c.status === 'pix_pending', extra: { expired: true } });
+      await setOrderStatus(o.id, 'canceled', { only: (c) => c.status === 'pix_pending', extra: { expired: true, ad: undefined } });
       continue;
     }
     const due = store.reminderHours > 0 && age > store.reminderHours * HOUR && age < 48 * HOUR;
@@ -75,7 +93,9 @@ async function runJobs() {
       if (r.ok) await DB.orders.update(o.id, { reminderAt: new Date().toISOString() });
     }
   }
+  await shipPaid(cfg, started);
   await followDeliveries(cfg, started);
+  await retryPurchases(() => Date.now() - started > BUDGET);
   await cleanLimits();
   await cleanVisits();
   // domínio da transportadora apontado para cá: os links passam a usar ele sem precisar conferir no painel

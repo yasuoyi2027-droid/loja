@@ -10,6 +10,7 @@ import { priceOrder } from '@/lib/pricing';
 import { UFS } from '@/data/products';
 import { dbMode } from '@/lib/sqlite';
 import { isAdmin } from '@/lib/auth';
+import { cleanAd } from '@/lib/meta-capi';
 import { cleanVisitor, markVisit, visitOf } from '@/lib/visits';
 
 export const maxDuration = 60; // o banco pode demorar até 45 s para aprovar um cartão
@@ -102,6 +103,7 @@ export async function POST(req: Request) {
       note: clean(body?.note, 200) || undefined,
       payment: { method },
       visit,
+      ad: cfg.pixel.metaToken ? cleanAd(body?.ad, clientIp(req.headers), req.headers.get('user-agent')) : undefined,
     };
     await DB.orders.place(order);
     if (visit) after(() => markVisit(visit, 'order').catch((e) => console.error('[funil]', e)));

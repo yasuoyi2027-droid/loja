@@ -35,7 +35,7 @@ export default function EmailsPage() {
         <Card title="E-mails da transportadora" desc={domain ? `Saem de rastreio@${domain}` : 'Informe o domínio em Transportadora para saírem com o endereço dela.'} icon={Truck}>
           <div className="divide-y divide-slate-100 -my-1">
             <Toggle icon={PackageSearch} label="Código de rastreio" desc="Assim que o pagamento é confirmado." checked={!!e.templates.code} onChange={(v) => setTpl('code', v)} />
-            <Toggle icon={Truck} label="Encomenda postada" desc="Quando você marca o pedido como enviado." checked={!!e.templates.shipped} onChange={(v) => setTpl('shipped', v)} />
+            <Toggle icon={Truck} label="Encomenda postada" desc={cfg.carrier.autoShip ? `No dia seguinte ao pagamento, a partir das ${cfg.carrier.autoShipHour}h, ou quando você marcar como enviado.` : 'Quando você marca o pedido como enviado.'} checked={!!e.templates.shipped} onChange={(v) => setTpl('shipped', v)} />
             <Toggle icon={Route} label="Movimentações" desc="Em trânsito, saiu para entrega e as outras que você lançar em Rastreio." checked={!!e.templates.movement} onChange={(v) => setTpl('movement', v)} />
             <Toggle icon={CalendarClock} label="Aviso de prazo automático" desc={`Depois de postada, se passar o intervalo sem novidade, o cliente recebe o dia do prazo (ex.: 12 de ${cfg.carrier.totalDays}) e a data limite.`} checked={!!e.templates.progress} onChange={(v) => setTpl('progress', v)} />
             {e.templates.progress && (
