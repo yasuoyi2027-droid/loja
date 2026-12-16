@@ -1,6 +1,6 @@
 'use client';
 import { TopBar } from '@/components/TopBar';
-import { useCart, FALLBACK_IMG } from '@/lib/store';
+import { useCart, FALLBACK_IMG, type CartItem } from '@/lib/store';
 import { I } from '@/components/icons';
 import { CouponSheet } from '@/components/CouponSheet';
 import Link from 'next/link';
@@ -14,12 +14,29 @@ export default function CarrinhoPage() {
   const { catalog: PRODUCT, storeName } = useShop();
   const items = useCart((s) => s.items);
   const setQty = useCart((s) => s.setQty);
-  const remove = useCart((s) => s.removeItem);
+  const removeItem = useCart((s) => s.removeItem);
+  const addItem = useCart((s) => s.addItem);
   const r = useRouter();
 
   const setSelected = useCart((s) => s.setSelected);
   const [couponOpen, setCouponOpen] = useState(false);
-  const [editing, setEditing] = useState(false);
+  const [removed, setRemoved] = useState<CartItem | null>(null);
+
+  // tirar do carrinho (também ao diminuir de 1 para 0), com alguns segundos para desfazer
+  const remove = (i: CartItem) => { removeItem(i.variantSku); setRemoved(i); };
+  useEffect(() => {
+    if (!removed) return;
+    const t = setTimeout(() => setRemoved(null), 6000);
+    return () => clearTimeout(t);
+  }, [removed]);
+  const undo = removed && (
+    <div role="status" className="fixed bottom-24 left-0 right-0 z-30 px-3">
+      <div className="max-w-[456px] mx-auto bg-[#222] text-white rounded-lg pl-4 pr-1 flex items-center justify-between text-[13px] shadow-lg">
+        <span className="truncate">{removed.variantName} removido</span>
+        <button onClick={() => { addItem(removed); setRemoved(null); }} className="font-bold px-3 py-3 shrink-0">Desfazer</button>
+      </div>
+    </div>
+  );
 
   const isSel = (sku: string) => items.find((i) => i.variantSku === sku)?.selected !== false;
   const toggle = (sku: string) => setSelected([sku], !isSel(sku));
@@ -58,6 +75,7 @@ export default function CarrinhoPage() {
           <div className="mt-3 text-ink-soft">Seu carrinho está vazio</div>
           <Link href="/" className="inline-block mt-4 bg-brand text-white px-5 py-2.5 rounded font-bold">Continuar comprando</Link>
         </main>
+        {undo}
       </>
     );
   }
@@ -68,7 +86,6 @@ export default function CarrinhoPage() {
       <main className="pb-24 bg-[#f5f5f5] min-h-screen">
         <div className="sticky top-[49px] z-20 bg-white hairline py-3 px-3 flex items-center justify-between">
           <div className="font-bold text-[16px]">Carrinho ({items.length})</div>
-          <button onClick={() => setEditing((v) => !v)} className="text-[13px] text-ink-soft">{editing ? 'Concluir' : 'Editar'}</button>
         </div>
 
         <div className="p-2.5 space-y-2.5">
@@ -86,22 +103,23 @@ export default function CarrinhoPage() {
                   <img src={i.image} alt="" onError={(e) => { if (!e.currentTarget.src.endsWith(FALLBACK_IMG)) e.currentTarget.src = FALLBACK_IMG; }} className="w-full h-full object-cover" />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <div className="text-[13px] text-ink leading-tight line-clamp-2">{i.title}</div>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="text-[13px] text-ink leading-tight line-clamp-2">{i.title}</div>
+                    <button onClick={() => remove(i)} aria-label={`Remover ${i.variantName}`} className="text-[12px] text-brand shrink-0 -mt-2 -mr-2 p-2">Remover</button>
+                  </div>
                   <div className="mt-1.5 text-[12px] bg-[#f5f5f5] inline-flex items-center gap-1 px-2 py-0.5 rounded text-ink-soft">{i.variantName}</div>
                   {i.qty > stockOf(i.variantSku) && <div className="mt-1 text-[12px] font-semibold text-brand">{stockOf(i.variantSku) > 0 ? `Só restam ${stockOf(i.variantSku)} unidades` : 'Modelo esgotado. Remova para continuar.'}</div>}
-                  <div className="mt-1.5 flex items-center justify-between">
+                  <div className="mt-1.5 flex flex-wrap items-center justify-between gap-y-1.5">
                     <div>
                       <span className="text-brand font-bold text-[15px]">{brl(PRODUCT.pricePix)}</span>{' '}
                       <span className="line-through text-[11px] text-ink-faint">{brl(PRODUCT.priceFrom)}</span>
                       <div className="text-[10px] text-ink-faint">{priceNote(PRODUCT)}</div>
                     </div>
-                    {editing || stockOf(i.variantSku) <= 0 ? (
-                      <button onClick={() => remove(i.variantSku)} className="text-[12px] text-brand border border-brand rounded px-3 py-1">Remover</button>
-                    ) : (
-                      <div className="flex items-center">
-                        <button onClick={() => setQty(i.variantSku, i.qty - 1)} disabled={i.qty <= 1} aria-label="Diminuir quantidade" className="w-7 h-7 border rounded-l text-ink-soft disabled:text-gray-300">−</button>
-                        <span className="w-9 h-7 border-y flex items-center justify-center text-[13px]">{i.qty}</span>
-                        <button onClick={() => setQty(i.variantSku, Math.min(MAX_QTY_PER_LINE, i.qty + 1))} disabled={i.qty >= Math.min(MAX_QTY_PER_LINE, stockOf(i.variantSku))} aria-label="Aumentar quantidade" className="w-7 h-7 border rounded-r text-ink-soft disabled:text-gray-300">+</button>
+                    {stockOf(i.variantSku) > 0 && (
+                      <div className="flex items-center shrink-0 ml-auto">
+                        <button onClick={() => (i.qty <= 1 ? remove(i) : setQty(i.variantSku, i.qty - 1))} aria-label={i.qty <= 1 ? 'Remover do carrinho' : 'Diminuir quantidade'} className="w-8 h-8 border rounded-l text-ink-soft">−</button>
+                        <span className="w-9 h-8 border-y flex items-center justify-center text-[13px]">{i.qty}</span>
+                        <button onClick={() => setQty(i.variantSku, Math.min(MAX_QTY_PER_LINE, i.qty + 1))} disabled={i.qty >= Math.min(MAX_QTY_PER_LINE, stockOf(i.variantSku))} aria-label="Aumentar quantidade" className="w-8 h-8 border rounded-r text-ink-soft disabled:text-gray-300">+</button>
                       </div>
                     )}
                   </div>
@@ -143,6 +161,7 @@ export default function CarrinhoPage() {
           </div>
         </div>
       </main>
+      {undo}
       <CouponSheet open={couponOpen} onClose={() => setCouponOpen(false)} />
     </>
   );
