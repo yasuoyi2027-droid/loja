@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic';
 const mask = (v?: string) => (v ? '••••••••••••' + (v.length >= 12 ? v.slice(-4) : '') : '');
 const publicView = (c: Config) => ({
   ...c,
-  pixel: { ...c.pixel, metaToken: mask(c.pixel.metaToken) },
+  pixel: { ...c.pixel, metaToken: mask(c.pixel.metaToken), utmifyToken: mask(c.pixel.utmifyToken) },
   gateway: { ...c.gateway, secretKey: mask(c.gateway.secretKey), webhookSecret: mask(c.gateway.webhookSecret) },
   email: { ...c.email, resendApiKey: mask(c.email.resendApiKey) },
   carrier: { ...c.carrier, apiKey: mask(c.carrier.apiKey), inboundKeyHash: undefined },
@@ -63,7 +63,9 @@ function clean(body: any, cur: Config, host: string) {
     const metaToken = body.pixel.metaToken === undefined ? cur.pixel.metaToken ?? '' : secret(body.pixel.metaToken, cur.pixel.metaToken, 'Token do Meta');
     if (metaToken && !/^[A-Za-z0-9_|-]{40,900}$/.test(metaToken)) throw new Invalid('Token do Meta inválido: cole ele inteiro, sem espaços. Costuma começar com EAA.');
     if (metaToken && !metaId) throw new Invalid('Para usar o token, preencha também o ID do Meta Pixel.');
-    out.pixel = { metaId, metaToken: track('token do Meta', metaToken, cur.pixel.metaToken), tiktokId, events };
+    const utmifyToken = body.pixel.utmifyToken === undefined ? cur.pixel.utmifyToken ?? '' : secret(body.pixel.utmifyToken, cur.pixel.utmifyToken, 'Token da UTMify');
+    if (utmifyToken && !/^[A-Za-z0-9_-]{20,120}$/.test(utmifyToken)) throw new Invalid('Token da UTMify inválido: cole ele inteiro, sem espaços.');
+    out.pixel = { metaId, metaToken: track('token do Meta', metaToken, cur.pixel.metaToken), tiktokId, utmifyToken: track('token da UTMify', utmifyToken, cur.pixel.utmifyToken), events };
   }
   if (body.gateway) {
     const g = body.gateway;

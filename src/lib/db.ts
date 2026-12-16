@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import { db, kvGet, kvSet, tx } from './sqlite';
 import { DEFAULT_CATALOG, RETIRED_IMAGES, type Catalog } from '@/data/products';
 import { DEFAULT_OPTIONS, type DeliveryOption, type OrderDelivery } from './delivery';
+import type { UtmifySale } from './utmify';
 import { rnCheckDigit, type TrackingEvent, type OrderStatus } from './tracking';
 
 export type ReturnKind = 'troca' | 'devolucao' | 'defeito';
@@ -55,12 +56,13 @@ export type Order = {
   returns?: ReturnRequest[];
   ad?: { fbp?: string; fbc?: string; ip?: string; ua?: string }; // para avisar a compra ao Meta; apagado depois do envio
   metaSentAt?: string; // compra já avisada ao Meta pelo servidor
+  utmify?: UtmifySale; // origem da venda e última situação enviada à UTMify
   holdShip?: boolean; // não marcar como enviado sozinho
   visit?: { day: string; id: string }; // visita que gerou o pedido, para o funil
 };
 
 export type Config = {
-  pixel: { metaId?: string; metaToken?: string; tiktokId?: string; events: Record<string, boolean> };
+  pixel: { metaId?: string; metaToken?: string; tiktokId?: string; utmifyToken?: string; events: Record<string, boolean> };
   gateway: {
     provider: 'ironpay' | 'mercadopago' | 'pagarme' | 'asaas' | 'maree' | 'custom';
     publicKey?: string;
@@ -212,6 +214,7 @@ export const DEFAULT_CONFIG: Config = {
     metaId: '',
     metaToken: '',
     tiktokId: '',
+    utmifyToken: '',
     events: { PageView: true, ViewContent: true, AddToCart: true, InitiateCheckout: true, AddPaymentInfo: true, Purchase: true, PurchaseOnPixGenerated: false },
   },
   gateway: { provider: 'ironpay', publicKey: '', secretKey: '', offerHash: '', productHash: '', webhookSecret: '', pixEnabled: true, cardOn: false },

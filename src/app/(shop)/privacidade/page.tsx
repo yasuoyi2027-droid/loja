@@ -33,12 +33,13 @@ export default async function Privacidade() {
           <li><b>{carrier.name}</b> e parceiros de entrega, com nome, endereço e telefone.</li>
           <li><b>Serviço de envio de e-mails,</b> para as mensagens do pedido.</li>
           <li><b>Meta e TikTok,</b> quando os pixels estão ligados, para medir o resultado dos anúncios. Quando você paga um pedido, podemos avisar o Meta do valor e dos itens, com o IP, o navegador e os seus dados de contato e cidade transformados em código.</li>
+          <li><b>UTMify,</b> painel onde a loja acompanha as vendas e de qual anúncio elas vieram. Recebe nome, e-mail, telefone, itens e valor do pedido. O CPF e o endereço não são enviados.</li>
           <li><b>Autoridades,</b> quando a lei obrigar.</li>
         </ul>
         <p>Alguns desses serviços guardam dados fora do Brasil. Não vendemos seus dados.</p>
       </Sec>
       <Sec t="Pixels de anúncio" id="pixels">
-        <p>Os pixels usam cookies para saber se uma compra veio de um anúncio. Você pode desligar neste aparelho, inclusive o aviso de compra ao Meta nos próximos pedidos, sem perder nenhuma função da loja.</p>
+        <p>Os pixels usam cookies para saber se uma compra veio de um anúncio. Você pode desligar neste aparelho, inclusive o aviso de compra ao Meta nos próximos pedidos, sem perder nenhuma função da loja. Desligado, a loja também não guarda nem informa à UTMify de qual anúncio você veio.</p>
         <PixelOptOut />
       </Sec>
       <Sec t="Por quanto tempo guardamos">

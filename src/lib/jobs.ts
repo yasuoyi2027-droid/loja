@@ -8,6 +8,7 @@ import { mailNotice, mailProgress, mailReminder } from './email-templates';
 import { deliveryTerm, shipPlan } from './tracking';
 import { checkCarrierDomain } from './carrier-domain';
 import { retryPurchases } from './meta-capi';
+import { retryUtmify } from './utmify';
 import { syncPayment } from './payments';
 import { createBackup, listBackups } from './backup';
 import { cleanLimits } from './ratelimit';
@@ -96,6 +97,7 @@ async function runJobs() {
   await shipPaid(cfg, started);
   await followDeliveries(cfg, started);
   await retryPurchases(() => Date.now() - started > BUDGET);
+  await retryUtmify(() => Date.now() - started > BUDGET);
   await cleanLimits();
   await cleanVisits();
   // domínio da transportadora apontado para cá: os links passam a usar ele sem precisar conferir no painel

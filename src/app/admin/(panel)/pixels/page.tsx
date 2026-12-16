@@ -3,11 +3,15 @@ import { useEffect, useState } from 'react';
 import {
   Activity, BadgeCheck, ClipboardCheck, CreditCard, ExternalLink, Eye, FlaskConical, Hash, KeyRound, PackageSearch, QrCode, ShoppingCart, type LucideIcon,
 } from 'lucide-react';
-import { api, Btn, Card, Field, Loading, Notice, PageHeader, Pill, SaveBar, Switch, cardBase, cx, inputCls, useConfig, useToast } from '@/components/admin/ui';
+import { api, Btn, Card, CopyBtn, Field, Loading, Notice, PageHeader, Pill, SaveBar, Switch, cardBase, cx, inputCls, useConfig, useToast } from '@/components/admin/ui';
 import { fmtDateTime } from '@/lib/tracking';
 
 const isMeta = (v: string) => /^\d{8,20}$/.test(v);
 const isTiktok = (v: string) => /^[A-Z0-9]{10,40}$/.test(v);
+
+// aceita também o valor mascarado que o painel devolve depois de salvo
+const isUtmify = (v: string) => /^[A-Za-z0-9_-]{20,120}$/.test(v) || v.startsWith('•');
+const UTM_TEMPLATE = 'utm_source=FB&utm_campaign={{campaign.name}}|{{campaign.id}}&utm_medium={{adset.name}}|{{adset.id}}&utm_content={{ad.name}}|{{ad.id}}&utm_term={{placement}}';
 
 const FUNNEL: { key: string; Icon: LucideIcon; title: string; when: string; conversion?: boolean }[] = [
   { key: 'PageView', Icon: Eye, title: 'Visitou a loja', when: 'A cada página aberta.' },
@@ -23,7 +27,9 @@ export default function PixelsPage() {
   const toast = useToast();
   if (!cfg) return <Loading error={error} retry={reload} />;
 
-  const p = cfg.pixel as { metaId?: string; metaToken?: string; tiktokId?: string; events: Record<string, boolean> };
+  const p = cfg.pixel as { metaId?: string; metaToken?: string; tiktokId?: string; utmifyToken?: string; events: Record<string, boolean> };
+  const utmify = (p.utmifyToken || '').trim();
+  const utmifyBad = !!utmify && !isUtmify(utmify);
   const metaId = (p.metaId || '').trim();
   const tiktokId = (p.tiktokId || '').trim();
   const metaBad = !!metaId && !isMeta(metaId);
@@ -36,6 +42,7 @@ export default function PixelsPage() {
   async function onSave() {
     if (metaBad) return toast.show('O ID do Meta Pixel tem só números (geralmente 15 ou 16).', 'error');
     if (tiktokBad) return toast.show('O ID do TikTok Pixel tem só letras e números (geralmente 20).', 'error');
+    if (utmifyBad) return toast.show('Token da UTMify incompleto. Copie de novo, inteiro.', 'error');
     const ok = await save('pixel');
     toast.show(ok ? 'Pixels salvos. Já valem para os próximos visitantes.' : lastError.current || 'Não foi possível salvar.', ok ? 'ok' : 'error');
   }
@@ -47,7 +54,7 @@ export default function PixelsPage() {
 
   return (
     <div>
-      <PageHeader icon={Activity} title="Pixels" desc="Conecte a loja ao Meta e ao TikTok para medir as vendas dos anúncios e deixar as campanhas otimizarem por compra.">
+      <PageHeader icon={Activity} title="Pixels" desc="Conecte a loja ao Meta, ao TikTok e à UTMify para medir as vendas dos anúncios e deixar as campanhas otimizarem por compra.">
         <Btn variant="outline" icon={FlaskConical} onClick={openTest}>Testar na loja</Btn>
       </PageHeader>
 
@@ -97,6 +104,34 @@ export default function PixelsPage() {
             ok={isTiktok(tiktokId) ? 'Formato válido.' : undefined}
             hint="Letras e números, sem espaços."
           />
+        </Platform>
+
+        <Platform
+          saved={!dirty} mark="U" markCls="bg-gradient-to-br from-[#2563eb] to-[#1e3a8a]" what="token" className="lg:col-span-2"
+          name="UTMify" sub="Vendas pendentes e aprovadas no painel da UTMify"
+          state={utmifyBad ? 'error' : utmify ? 'ok' : 'off'}
+          help="UTMify → Integrações → Webhooks → Credenciais de API → Adicionar Credencial → Criar Credencial."
+          link="https://app.utmify.com.br/" linkLabel="Abrir UTMify"
+        >
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 lg:gap-6">
+            <div className="min-w-0">
+              <Field
+                label="Token (credencial de API)" icon={KeyRound} type="password" mono placeholder="Cole o token aqui"
+                value={p.utmifyToken} onChange={(v) => patch('pixel', { utmifyToken: v.replace(/\s/g, '') })}
+                error={utmifyBad ? 'Token incompleto. Copie de novo, inteiro.' : undefined}
+                hint="Cada pedido novo entra como pendente e muda para aprovado quando o Pix é pago."
+              />
+              {utmify && !dirty && <UtmifyLast />}
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <span className="text-[13px] font-medium text-slate-700">Parâmetros de URL dos anúncios do Meta</span>
+                <CopyBtn text={UTM_TEMPLATE} />
+              </div>
+              <code className="block rounded-lg bg-slate-50 border border-slate-200 px-3 py-2.5 text-[12px] leading-relaxed font-mono text-slate-600 break-all">{UTM_TEMPLATE}</code>
+              <p className="text-[12px] text-slate-500 mt-1.5 leading-snug">No anúncio: Rastreamento → Parâmetros de URL. É assim que a UTMify sabe de qual anúncio veio cada venda.</p>
+            </div>
+          </div>
         </Platform>
       </div>
 
@@ -216,24 +251,40 @@ function TokenTest() {
   );
 }
 
+/** Último envio de venda à UTMify. */
+function UtmifyLast() {
+  const [last, setLast] = useState<{ at: string; ok: boolean; order: string; sale: string; error?: string } | null | undefined>(undefined);
+  useEffect(() => { api('/api/admin/utmify').then((j) => { if (j.ok) setLast(j.last); }); }, []);
+  if (last === undefined) return null;
+  const sale = last && ({ waiting_payment: 'pendente', paid: 'aprovada', refunded: 'devolvida' } as Record<string, string>)[last.sale];
+  return (
+    <div className="mt-4">
+      {!last ? <Notice tone="info">Token salvo. A próxima venda confirma se ele está certo: o resultado aparece aqui.</Notice>
+        : last.ok ? <Notice tone="ok">Última venda enviada em {fmtDateTime(last.at)}: pedido {last.order}, {sale}.</Notice>
+        : <Notice tone="error">O pedido {last.order} não chegou à UTMify em {fmtDateTime(last.at)}. {last.error}</Notice>}
+    </div>
+  );
+}
+
 function Platform({
-  mark, markCls, name, sub, state, saved, help, link, linkLabel, children,
+  mark, markCls, name, sub, state, saved, help, link, linkLabel, what = 'ID', className, children,
 }: {
+  what?: string; className?: string;
   saved: boolean; mark: string; markCls: string; name: string; sub: string; state: 'ok' | 'off' | 'error'; help: string; link: string; linkLabel: string; children: React.ReactNode;
 }) {
   return (
-    <section className={cx(cardBase, 'p-5')}>
+    <section className={cx(cardBase, 'p-5', className)}>
       <div className="flex items-center gap-3">
         <span className={cx('w-11 h-11 rounded-xl flex items-center justify-center text-white text-[18px] font-extrabold shrink-0', markCls)}>{mark}</span>
         <div className="flex-1 min-w-0">
           <h2 className="text-[15px] font-semibold text-slate-900 leading-tight">{name}</h2>
           <p className="text-[13px] text-slate-500">{sub}</p>
         </div>
-        <Pill tone={state}>{state === 'ok' ? (saved ? 'Conectado' : 'ID válido · salve') : state === 'error' ? 'ID inválido' : 'Não configurado'}</Pill>
+        <Pill tone={state}>{state === 'ok' ? (saved ? 'Conectado' : `${what === 'ID' ? 'ID válido' : 'Token novo'} · salve`) : state === 'error' ? `${what === 'ID' ? 'ID' : 'Token'} inválido` : 'Não configurado'}</Pill>
       </div>
       <div className="mt-4">{children}</div>
       <div className="mt-4 pt-4 border-t border-slate-100">
-        <div className="text-[12px] font-semibold text-slate-700">Onde encontro o ID?</div>
+        <div className="text-[12px] font-semibold text-slate-700">Onde encontro o {what}?</div>
         <p className="text-[12.5px] text-slate-500 mt-0.5 leading-snug">{help}</p>
         <a href={link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 mt-2 text-[13px] font-semibold text-brand hover:underline">
           {linkLabel} <ExternalLink className="w-3.5 h-3.5" />

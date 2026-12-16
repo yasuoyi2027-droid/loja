@@ -13,6 +13,7 @@ import { dbMode } from '@/lib/sqlite';
 import { isAdmin } from '@/lib/auth';
 import { orderView } from '@/lib/order-view';
 import { cleanAd } from '@/lib/meta-capi';
+import { cleanUtm, sendUtmify, utmifyReady } from '@/lib/utmify';
 import { cleanVisitor, markVisit, visitOf } from '@/lib/visits';
 
 export const maxDuration = 60; // o banco pode demorar até 45 s para aprovar um cartão
@@ -111,6 +112,7 @@ export async function POST(req: Request) {
       payment: { method },
       visit,
       ad: cfg.pixel.metaToken ? cleanAd(body?.ad, clientIp(req.headers), req.headers.get('user-agent')) : undefined,
+      utmify: utmifyReady(cfg) ? { utm: cleanUtm(body?.utm) } : undefined,
     };
     await DB.orders.place(order);
     if (visit) after(() => markVisit(visit, 'order').catch((e) => console.error('[funil]', e)));
@@ -121,6 +123,7 @@ export async function POST(req: Request) {
         if (!r.ok) return NextResponse.json({ ok: false, code: 'card', error: r.error }, { status: 402 });
       } else await makePix(id, origin).catch((e) => console.error('[checkout] pix', id, e)); // o pedido já existe: o cliente gera o Pix na página dele
     }
+    after(() => sendUtmify(id).catch((e) => console.error('[utmify]', e)));
     after(async () => { const o = await DB.orders.get(id); if (o?.status === 'pix_pending') await notifyNewOrder(o); });
     return NextResponse.json({ ok: true, orderId: id, total: order.total, trackingCode: order.trackingCode, view: await orderView((await DB.orders.get(id)) ?? order, cfg) });
   } catch (e) {

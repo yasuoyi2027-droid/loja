@@ -4,7 +4,7 @@ import { useCart, FALLBACK_IMG, useAddress, currentAddress, addressComplete as i
 import { ShopLink as Link } from '@/components/ShopLink';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { adInfo, track, onOrderPlaced } from '@/lib/pixel';
+import { adInfo, track, onOrderPlaced, utmInfo } from '@/lib/pixel';
 import { countVisit, visitorId } from '@/lib/visit-client';
 import { priceOrder, brl, type PayMethod } from '@/lib/pricing';
 import { useShop } from '@/components/ShopContext';
@@ -121,7 +121,7 @@ export default function CheckoutPage() {
       const res = await fetch('/api/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ items: items.map((i) => ({ variantSku: i.variantSku, qty: i.qty })), addr: { ...addr, cpf }, delivery: ship.id, method, note, visitor: visitorId(), ad: adInfo(), expected: priced.total, ...(withCard ? { card: cardPayload(card) } : {}) }),
+        body: JSON.stringify({ items: items.map((i) => ({ variantSku: i.variantSku, qty: i.qty })), addr: { ...addr, cpf }, delivery: ship.id, method, note, visitor: visitorId(), ad: adInfo(), utm: utmInfo(), expected: priced.total, ...(withCard ? { card: cardPayload(card) } : {}) }),
       });
       const j = await res.json().catch(() => ({}));
       if (!res.ok || !j.ok) {

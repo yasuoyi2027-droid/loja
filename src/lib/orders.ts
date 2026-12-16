@@ -3,6 +3,7 @@ import { DB, makeTrackingCode, newEventId, type Order } from './db';
 import type { OrderStatus, TrackingEvent } from './tracking';
 import { markVisit } from './visits';
 import { sendPurchase } from './meta-capi';
+import { sendUtmify } from './utmify';
 import { sendEmail, type SendResult } from './email';
 import { mailCode, mailDelivered, mailMovement, mailNewSale, mailPaid, mailReceived, mailShipped, type Mail } from './email-templates';
 
@@ -57,7 +58,10 @@ export async function setOrderStatus(id: string, status: OrderStatus, opt: { onl
   const { order: updated, changed } = res;
   if (!changed) return { order: updated, email: 'none', changed };
   if (status === 'paid' && updated.visit) await markVisit(updated.visit, 'paid').catch((e) => console.error('[funil]', e));
-  if (status === 'paid') await sendPurchase(id).catch((e) => console.error('[meta]', e));
+  await Promise.all([
+    status === 'paid' && sendPurchase(id).catch((e) => console.error('[meta]', e)),
+    sendUtmify(id).catch((e) => console.error('[utmify]', e)),
+  ]);
 
   const cfg = await DB.config.get();
   const tpl = cfg.email.templates;

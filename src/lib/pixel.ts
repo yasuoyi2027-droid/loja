@@ -90,7 +90,7 @@ function loadTiktok(id: string) {
 const OPT_OUT = 'as-pixel-off';
 /** O cliente desligou a medição neste aparelho (botão em /privacidade)? */
 export const pixelOptedOut = () => { try { return localStorage.getItem(OPT_OUT) === '1'; } catch { return false; } };
-export const setPixelOptOut = (off: boolean) => { try { if (off) { localStorage.setItem(OPT_OUT, '1'); localStorage.removeItem('as-fbc'); } else localStorage.removeItem(OPT_OUT); } catch {} };
+export const setPixelOptOut = (off: boolean) => { try { if (off) { localStorage.setItem(OPT_OUT, '1'); localStorage.removeItem('as-fbc'); clearUtm(); } else localStorage.removeItem(OPT_OUT); } catch {} };
 
 const CLICK = 'as-fbc';
 const cookie = (name: string) => document.cookie.split('; ').find((c) => c.startsWith(`${name}=`))?.slice(name.length + 1);
@@ -104,6 +104,40 @@ export function keepAdClick() {
 /** De qual anúncio o cliente veio, para o aviso de compra feito pelo servidor. Nada se ele desligou a medição. */
 export function adInfo() {
   try { return pixelOptedOut() ? undefined : { fbp: cookie('_fbp'), fbc: cookie('_fbc') ?? localStorage.getItem(CLICK) ?? undefined }; } catch { return undefined; }
+}
+
+const UTM = 'as-utm';
+const UTM_KEYS = ['src', 'sck', 'utm_source', 'utm_campaign', 'utm_medium', 'utm_content', 'utm_term'];
+const UTM_LIFE = 7 * 864e5;
+// o script da UTMify guarda cada parâmetro com o próprio nome
+function clearUtm() { for (const k of [UTM, ...UTM_KEYS, 'fbclid']) for (const n of [k, `${k}_exp`]) localStorage.removeItem(n); }
+/** Guarda de qual anúncio o cliente veio (UTMs do link) por 7 dias. Vale o último anúncio clicado. */
+export function keepUtm() {
+  try {
+    if (pixelOptedOut()) return;
+    const q = new URLSearchParams(window.location.search);
+    const utm = Object.fromEntries(UTM_KEYS.flatMap((k) => { const v = q.get(k); return v ? [[k, v.slice(0, 300)]] : []; }));
+    if (Object.keys(utm).length) localStorage.setItem(UTM, JSON.stringify({ at: Date.now(), utm }));
+  } catch {}
+}
+/** UTMs do último anúncio, para a venda sair na UTMify com a origem certa. */
+export function utmInfo(): Record<string, string> | undefined {
+  try {
+    const v = JSON.parse(localStorage.getItem(UTM) || 'null');
+    return v && !pixelOptedOut() && Date.now() - v.at < UTM_LIFE ? v.utm : undefined;
+  } catch { return undefined; }
+}
+
+/** Script oficial de UTMs da UTMify, com as mesmas opções do código que eles fornecem. */
+export function loadUtmify() {
+  if (pixelOptedOut() || document.getElementById('utmify-utms')) return;
+  const s = document.createElement('script');
+  s.id = 'utmify-utms';
+  s.async = true;
+  s.src = 'https://cdn.utmify.com.br/scripts/utms/latest.js';
+  s.setAttribute('data-utmify-prevent-xcod-sck', '');
+  s.setAttribute('data-utmify-prevent-subids', '');
+  document.head.appendChild(s);
 }
 
 /** Carrega os scripts dos pixels configurados (uma vez por visita). */
