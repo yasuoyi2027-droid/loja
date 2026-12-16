@@ -88,7 +88,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
         </section>
 
         {/* Frete e prazo */}
-        <Link href="/transportadora" className="border-t border-line px-3 py-3.5 flex items-center gap-2.5 text-[15px] text-ink">
+        <div className="border-t border-line px-3 py-3.5 flex items-center gap-2.5 text-[15px] text-ink">
           <I.Truck className="w-[19px] h-[19px] text-shop shrink-0" />
           <span className="flex-1 min-w-0 leading-5">
             {fFinal > 0
@@ -96,8 +96,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
               : <><span className="text-shop font-medium">Frete grátis</span>{fFull > 0 && <> <s className="text-[#bdbdbd]">{brl(fFull)}</s> R$0,00 com cupom</>}</>}
             <span className="block text-[12px] leading-4 text-[#757575] mt-0.5">Entrega em até {cfg.carrier.totalDays} dias pela {cfg.carrier.name}</span>
           </span>
-          {chevron}
-        </Link>
+        </div>
 
         <CouponRow />
 
