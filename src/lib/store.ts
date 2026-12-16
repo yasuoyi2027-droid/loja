@@ -2,7 +2,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { DEFAULT_CATALOG } from '@/data/products';
-import { validCpf, validEmail } from './validators';
 
 export const FALLBACK_IMG = '/images/produto/hero.webp';
 
@@ -71,47 +70,75 @@ export const useCart = create<CartState>()(
 );
 
 export type Address = {
-  name: string; phone: string; email: string; cpf: string;
+  name: string; phone: string;
   cep: string; state: string; city: string; neighborhood: string;
   street: string; number: string; complement: string; extra: string;
   noNumber: boolean;
 };
+export type SavedAddress = Address & { id: string };
 
 export const EMPTY_ADDRESS: Address = {
-  name: '', phone: '', email: '', cpf: '', cep: '', state: '', city: '', neighborhood: '',
+  name: '', phone: '', cep: '', state: '', city: '', neighborhood: '',
   street: '', number: '', complement: '', extra: '', noNumber: false,
 };
+const NO_ADDRESS: SavedAddress = { ...EMPTY_ADDRESS, id: '' };
 
 export function addressComplete(a: Address) {
   return !!(
     a.name?.trim().length >= 3 &&
     (a.phone || '').replace(/\D/g, '').length >= 10 &&
-    validEmail(a.email) &&
-    validCpf(a.cpf) &&
     (a.cep || '').replace(/\D/g, '').length === 8 &&
     a.state && a.city && a.street && (a.number || a.noNumber)
   );
 }
 
+/** Endereços salvos neste aparelho e os dados de quem compra (CPF e e-mail), pedidos no checkout. */
 type AddressState = {
-  addr: Address;
-  setAddr: (a: Address) => void;
-  clearAddr: () => void;
+  list: SavedAddress[];
+  selected: string;
+  cpf: string;
+  email: string;
+  saveAddr: (a: Address, id?: string) => void; // sem id = endereço novo; o salvo já fica escolhido
+  pick: (id: string) => void;
+  removeAddr: (id: string) => void;
+  setBuyer: (b: { cpf?: string; email?: string }) => void;
 };
 
 export const useAddress = create<AddressState>()(
   persist(
     (set) => ({
-      addr: EMPTY_ADDRESS,
-      setAddr: (a) => set({ addr: a }),
-      clearAddr: () => set({ addr: EMPTY_ADDRESS }),
+      list: [],
+      selected: '',
+      cpf: '',
+      email: '',
+      saveAddr: (a, id) => set((s) => {
+        const item = { ...a, id: id || Math.random().toString(36).slice(2, 10) };
+        return { list: s.list.some((x) => x.id === item.id) ? s.list.map((x) => (x.id === item.id ? item : x)) : [...s.list, item], selected: item.id };
+      }),
+      pick: (id) => set({ selected: id }),
+      removeAddr: (id) => set((s) => {
+        const list = s.list.filter((x) => x.id !== id);
+        return { list, selected: s.selected === id ? list[0]?.id ?? '' : s.selected };
+      }),
+      setBuyer: (b) => set(b),
     }),
     {
       name: 'achadinhoshow-address',
-      merge: (persisted: any, current) => ({ ...current, addr: { ...EMPTY_ADDRESS, ...(persisted?.addr ?? {}) } }),
+      merge: (persisted: any, current) => {
+        const p = persisted ?? {};
+        // antes só cabia um endereço, com CPF e e-mail dentro dele
+        if (p.addr && !p.list) {
+          const { cpf = '', email = '', ...old } = p.addr;
+          const kept = old.street || old.name ? [{ ...EMPTY_ADDRESS, ...old, id: 'a1' }] : [];
+          return { ...current, list: kept, selected: kept[0]?.id ?? '', cpf, email };
+        }
+        return { ...current, ...p, list: Array.isArray(p.list) ? p.list : [] };
+      },
     }
   )
 );
+/** Endereço escolhido para a entrega. */
+export const currentAddress = (s: AddressState) => s.list.find((a) => a.id === s.selected) ?? s.list[0] ?? NO_ADDRESS;
 
 type UiState = {
   variantSheetOpen: boolean;

@@ -1,11 +1,11 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import { Hash, Link2, MessageSquareText, Pencil, Plus, ShoppingBag, Star, Store, Trash2, User, X } from 'lucide-react';
+import { Hash, MessageSquareText, Pencil, Plus, ShoppingBag, Star, Store, Trash2, User, X } from 'lucide-react';
 import { PhotoInput } from '@/components/admin/PhotoInput';
 import { api, Avatar, Btn, Card, EmptyState, Field, Label, Loading, Notice, PageHeader, cx, inputCls, useToast } from '@/components/admin/ui';
 
 type Review = { id: string; user: string; rating: number; variation?: string; date: string; text: string; photos: string[] };
-type Data = { rating: number; total: number; sold: string; sourceName: string; sourceUrl: string; items: Review[] };
+type Data = { rating: number; total: number; sold: string; sourceName: string; items: Review[] };
 type Draft = { id: string; user: string; rating: number; variation: string; date: string; text: string; photos: string };
 
 const today = () => {
@@ -21,7 +21,7 @@ const area = cx(inputCls, 'h-auto py-2.5 leading-relaxed');
 export default function AvaliacoesAdmin() {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState('');
-  const [summary, setSummary] = useState({ rating: '', total: '', sold: '', sourceName: '', sourceUrl: '' });
+  const [summary, setSummary] = useState({ rating: '', total: '', sold: '', sourceName: '' });
   const [summaryDirty, setSummaryDirty] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState('');
@@ -31,7 +31,7 @@ export default function AvaliacoesAdmin() {
 
   const apply = useCallback((d: Data) => {
     setData(d);
-    setSummary({ rating: String(d.rating).replace('.', ','), total: String(d.total), sold: d.sold ?? '', sourceName: d.sourceName ?? '', sourceUrl: d.sourceUrl ?? '' });
+    setSummary({ rating: String(d.rating).replace('.', ','), total: String(d.total), sold: d.sold ?? '', sourceName: d.sourceName ?? '' });
     setSummaryDirty(false);
   }, []);
 
@@ -168,12 +168,11 @@ export default function AvaliacoesAdmin() {
             <Field icon={Star} label="Nota média" value={summary.rating} onChange={(v) => patchSummary({ rating: v })} placeholder="4,9" hint="De 1 a 5." />
             <Field icon={MessageSquareText} label="Total de avaliações" type="number" value={summary.total} onChange={(v) => patchSummary({ total: v })} hint="Coloque 0 para esconder nota e total na loja." />
             <Field icon={ShoppingBag} label="Vendidos" value={summary.sold} onChange={(v) => patchSummary({ sold: v })} placeholder="Ex.: 320 ou 10mil+" hint="Deixe em branco para não mostrar." />
-            <Field icon={Store} label="Anúncio de onde vêm" value={summary.sourceName} onChange={(v) => patchSummary({ sourceName: v })} placeholder="Ex.: Lopazzi na Shopee" hint="Aparece junto dos números. Deixe em branco só quando eles forem das vendas desta loja." />
-            <Field icon={Link2} label="Link do anúncio" value={summary.sourceUrl} onChange={(v) => patchSummary({ sourceUrl: v })} placeholder="https://" />
+            <Field icon={Store} label="Site de onde vêm" value={summary.sourceName} onChange={(v) => patchSummary({ sourceName: v })} placeholder="Ex.: Shopee" hint="Aparece junto dos números. Deixe em branco só quando eles forem das vendas desta loja." />
             <Btn
               busy={busy === 'summary'}
               disabled={!summaryDirty}
-              onClick={() => send('summary', { summary: { rating: summary.rating, total: Number(summary.total || 0), sold: summary.sold, sourceName: summary.sourceName, sourceUrl: summary.sourceUrl } }, 'Números atualizados.')}
+              onClick={() => send('summary', { summary: { rating: summary.rating, total: Number(summary.total || 0), sold: summary.sold, sourceName: summary.sourceName } }, 'Números atualizados.')}
             >
               Salvar números
             </Btn>

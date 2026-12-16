@@ -39,6 +39,7 @@ export async function GET(req: Request) {
       endereco: { cep: o.address.cep, rua: o.address.street, numero: o.address.number, complemento: o.address.complement ?? null, bairro: o.address.neighborhood, cidade: o.address.city, uf: o.address.state, referencia: o.address.extra ?? null },
       itens: o.items.map((i) => ({ sku: i.sku, modelo: i.variant, quantidade: i.qty, valor_unitario: i.price })),
       valor_produtos: o.subtotal, frete: o.freight, total: o.total,
+      entrega: o.delivery ? { opcao: o.delivery.name, ate: o.delivery.until } : null,
       observacao: o.note ?? null,
     })),
   });

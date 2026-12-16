@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Activity, Bell, ChevronRight, CircleCheck, Clock, CornerDownLeft, CreditCard, ExternalLink, Headset, LayoutDashboard, LogOut, Mail, Menu,
+  Activity, Bell, CalendarClock, ChevronRight, CircleCheck, Clock, CornerDownLeft, CreditCard, ExternalLink, Headset, LayoutDashboard, LogOut, Mail, Menu,
   Package, PackageSearch, Route, ShieldCheck, Undo2, Search, ShoppingBag, Star, Store, Truck, X, type LucideIcon,
 } from 'lucide-react';
 import { cx } from './ui';
@@ -33,10 +33,11 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
     title: 'Configurações',
     items: [
       { href: '/admin/loja', label: 'Loja', Icon: Store, hint: 'Nome, suporte e site' },
+      { href: '/admin/entrega', label: 'Entrega', Icon: CalendarClock, hint: 'Opções, prazo e frase do checkout' },
       { href: '/admin/gateway', label: 'Pagamento', Icon: CreditCard, hint: 'Pix, cartão e webhook' },
       { href: '/admin/pixels', label: 'Pixels', Icon: Activity, hint: 'Meta e TikTok' },
       { href: '/admin/emails', label: 'E-mails', Icon: Mail, hint: 'Avisos ao cliente' },
-      { href: '/admin/transportadora', label: 'Transportadora', Icon: Truck, hint: 'Prazo e integração' },
+      { href: '/admin/transportadora', label: 'Transportadora', Icon: Truck, hint: 'Dados, domínio e integração' },
       { href: '/admin/seguranca', label: 'Segurança', Icon: ShieldCheck, hint: 'Autenticador, senha, aparelhos e cópias' },
     ],
   },

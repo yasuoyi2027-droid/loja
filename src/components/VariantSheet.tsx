@@ -2,7 +2,7 @@
 import { pixCheaper, priceNote } from '@/data/products';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useCatalog } from './ShopContext';
+import { useShop } from './ShopContext';
 import { useCart, useUi } from '@/lib/store';
 import { Price } from './Price';
 import { brl } from '@/lib/pricing';
@@ -10,7 +10,7 @@ import { track } from '@/lib/pixel';
 import { I } from './icons';
 
 export function VariantSheet() {
-  const PRODUCT = useCatalog();
+  const { catalog: PRODUCT, freeShipping, cardOn } = useShop();
   const open = useUi((s) => s.variantSheetOpen);
   const close = useUi((s) => s.closeVariantSheet);
   const add = useCart((s) => s.addItem);
@@ -62,7 +62,7 @@ export function VariantSheet() {
           </div>
           <div className="flex-1 pt-1">
             <Price value={PRODUCT.pricePix} size={24} note={priceNote(PRODUCT)} />
-            {pixCheaper(PRODUCT) && (
+            {cardOn && pixCheaper(PRODUCT) && (
               <div className="text-[11px] text-ink-faint mt-1 leading-tight">ou {brl(PRODUCT.priceOthers)} em outros métodos de pagamento</div>
             )}
             <div className="text-[12px] text-ink mt-2">
@@ -108,7 +108,7 @@ export function VariantSheet() {
         </div>
 
         <div className="px-3 pb-24 pt-1 text-[12px] text-ink-faint leading-snug">
-          Máximo de 10 unidades por modelo. Total no Pix: <span className="text-ink font-semibold">{brl(PRODUCT.pricePix * amount)}</span>{PRODUCT.freight.free ? ', com frete grátis.' : ' + frete.'}
+          Máximo de 10 unidades por modelo. Total no Pix: <span className="text-ink font-semibold">{brl(PRODUCT.pricePix * amount)}</span>{freeShipping ? ', com frete grátis.' : ' + frete.'}
         </div>
 
         {/* CTA */}

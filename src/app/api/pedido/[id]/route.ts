@@ -28,5 +28,6 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
     // cartão enviado ao banco e ainda sem resposta
     review: order.status === 'pix_pending' && order.payment.method === 'card' && order.payment.gateway === 'ironpay',
     trackingCode: order.trackingCode || null,
+    delivery: order.delivery ? { name: order.delivery.name, text: order.delivery.text } : null,
   });
 }

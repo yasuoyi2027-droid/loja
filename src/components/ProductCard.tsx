@@ -20,7 +20,7 @@ export function ProductCard({ m, note, rating, source }: { m: CardModel; note: s
         </div>
         {!!rating && (
           <span className="self-start mt-1.5 inline-flex items-center gap-1 border border-star bg-[#fffaeb] text-ink text-[11px] leading-none rounded-[2px] px-1 py-[3px]">
-            <I.Star className="w-2.5 h-2.5 text-star" />{fmtRating(rating)}{source && <span className="text-[#757575]">{source}</span>}
+            <I.Star className="w-2.5 h-2.5 text-star" />{fmtRating(rating)}{source && <span className="text-[#757575]">na {source}</span>}
           </span>
         )}
         <div className="mt-2">{m.soldOut ? <span className="text-[13px] text-ink-faint">Esgotado</span> : <Price value={m.price} size={17} note={note} />}</div>

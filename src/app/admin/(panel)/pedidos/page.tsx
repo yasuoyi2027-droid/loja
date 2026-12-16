@@ -35,11 +35,11 @@ function exportCsv(list: Order[]) {
     if (/^[=+\-@]/.test(s)) s = "'" + s;
     return `"${s.replace(/"/g, '""')}"`;
   };
-  const head = ['Pedido', 'Data', 'Status', 'Cliente', 'E-mail', 'Telefone', 'CPF', 'Cidade', 'UF', 'CEP', 'Itens', 'Pagamento', 'Frete', 'Total', 'Rastreio'];
+  const head = ['Pedido', 'Data', 'Status', 'Cliente', 'E-mail', 'Telefone', 'CPF', 'Cidade', 'UF', 'CEP', 'Itens', 'Pagamento', 'Frete', 'Entrega', 'Entregar até', 'Total', 'Rastreio'];
   const rows = list.map((o) => [
     o.id, fmtDateTime(o.createdAt), STATUS_LABEL[o.status], o.customer.name, o.customer.email, fmtPhone(o.customer.phone), o.customer.cpf ?? '',
     o.address.city, o.address.state, o.address.cep, o.items.map((i) => `${i.qty}x ${i.variant}`).join(' | '),
-    o.payment.method === 'pix' ? 'Pix' : 'Cartão', o.freight.toFixed(2).replace('.', ','), o.total.toFixed(2).replace('.', ','), o.trackingCode ?? '',
+    o.payment.method === 'pix' ? 'Pix' : 'Cartão', o.freight.toFixed(2).replace('.', ','), o.delivery?.name ?? '', o.delivery?.until.split('-').reverse().join('/') ?? '', o.total.toFixed(2).replace('.', ','), o.trackingCode ?? '',
   ]);
   const csv = '﻿' + [head, ...rows].map((r) => r.map(cell).join(';')).join('\r\n');
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
@@ -313,6 +313,7 @@ function Detail({ o, ship, busy, onStatus, onHold, onTracking, onCopy, onClose }
           {a.neighborhood ? `${a.neighborhood} — ` : ''}{a.city}/{a.state}<br />
           CEP {a.cep}{a.extra ? <><br />Ref.: {a.extra}</> : null}
         </div>
+        {o.delivery && <div className="mt-2 text-slate-900 font-medium">{o.delivery.name} <span className="font-normal text-slate-500">· entregar até {o.delivery.until.split('-').reverse().join('/')}</span></div>}
       </Block>
 
       <Block icon={Package} title="Itens">

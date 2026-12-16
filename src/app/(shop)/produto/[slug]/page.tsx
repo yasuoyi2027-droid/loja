@@ -11,9 +11,9 @@ import { BottomBar } from '@/components/BottomBar';
 import { VariantSheet } from '@/components/VariantSheet';
 import { CampaignStrip } from '@/components/CampaignStrip';
 import { campaign } from '@/lib/site';
+import { activeOptions, deliveryText } from '@/lib/delivery';
 import { Price } from '@/components/Price';
 import { ProductCard } from '@/components/ProductCard';
-import { RatingSource } from '@/components/RatingSource';
 import { ReviewItem } from '@/components/ReviewItem';
 import { Gallery } from '@/components/Gallery';
 import { CouponRow, Favorite } from '@/components/ProductActions';
@@ -29,7 +29,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const p = await getCatalog();
   if ((await params).slug !== p.slug) return {};
   const title = p.title.length > 70 ? p.title.slice(0, 67).trimEnd() + '…' : p.title;
-  const description = `${brl(p.pricePix)} ${pixCheaper(p) ? `${priceNote(p)} ou ${brl(p.priceOthers)} no cartão` : 'à vista'}. Entrega em todo o Brasil com rastreio.`;
+  const description = `${brl(p.pricePix)} ${pixCheaper(p) ? `${priceNote(p)}${(await getConfig()).gateway.cardOn ? ` ou ${brl(p.priceOthers)} no cartão` : ''}` : 'à vista'}. Entrega em todo o Brasil com rastreio.`;
   return {
     title, description,
     openGraph: { type: 'website', locale: 'pt_BR', title, description, url: `/produto/${p.slug}`, images: [{ url: '/og.jpg', width: 1200, height: 630 }] },
@@ -46,15 +46,17 @@ export default async function ProductPage({ params, searchParams }: Props) {
   // o frete muda por estado ou quantidade? então o valor exibido é o menor
   const varies = p.freight.extraPerUnit > 0 || Object.values(p.freight.regions).some((x) => x > 0);
   const minExtra = Math.min(...Object.values(p.freight.regions));
-  const fFull = f.full + minExtra;
-  const fFinal = Math.max(0, fFull - Math.min(fFull, f.coupon || 0));
   const cfg = await getConfig();
+  const ship = activeOptions(cfg.delivery.options)[0];
+  const fFull = f.full + minExtra + ship.price;
+  const fFinal = Math.max(0, fFull - Math.min(fFull, p.freight.free ? f.full + minExtra : f.coupon));
   const reviews = await getReviews();
   const chosen = variants.find((v) => v.sku === wanted);
   const off = Math.round((1 - p.pricePix / p.priceFrom) * 100);
   const reviewsHref = `/produto/${p.slug}/avaliacoes`;
   const showRating = reviews.total > 0;
-  const cardOn = cfg.gateway.cardEnabled;
+  const from = reviews.sourceName && ` na ${reviews.sourceName}`; // de onde vêm os números
+  const cardOn = cfg.gateway.cardOn;
   const camp = campaign(cfg);
 
   const chevron = <I.Chevron className="w-3.5 h-3.5 text-[#bdbdbd] shrink-0" />;
@@ -67,24 +69,23 @@ export default async function ProductPage({ params, searchParams }: Props) {
         <ViewContentTrack />
 
         <Gallery key={chosen?.sku ?? ''} images={p.images} alt={p.title} preset={chosen?.sku}>
-          {camp && <CampaignStrip name={camp} off={off} freeShipping={p.freight.free} ends={cfg.store.campaignEnds} />}
+          {camp && <CampaignStrip name={camp} off={off} freeShipping={fFinal === 0} ends={cfg.store.campaignEnds} />}
         </Gallery>
 
         {/* Preço e título */}
         <section className="px-3 pt-4 pb-5">
-          <div className="flex items-end justify-between gap-2">
+          <div className="flex flex-wrap items-end justify-between gap-x-2 gap-y-1.5">
             <Price value={p.pricePix} size={25} note={priceNote(p)} />
             <div className="flex items-center gap-2 text-[13px] text-ink whitespace-nowrap">
-              {reviews.sold && <span>{reviews.sold} Vendido(s)</span>}
+              {reviews.sold && <span>{reviews.sold} vendidos{from}</span>}
               <Favorite />
             </div>
           </div>
           <div className="mt-2 flex items-center gap-1.5 text-[13px] text-ink flex-wrap">
             {off > 0 && <><s className="text-ink-faint">{brl(p.priceFrom)}</s><span className="bg-[#feeeea] text-brand text-[12px] leading-none px-1 py-[3px] rounded-[2px]">-{off}%</span></>}
-            {cardOn && <span>{pixCheaper(p) ? `Ou ${brl(p.priceOthers)} no cartão` : 'no Pix ou no cartão'}</span>}
+            {!cardOn ? <span>no Pix</span> : <span>{pixCheaper(p) ? `Ou ${brl(p.priceOthers)} no cartão` : 'no Pix ou no cartão'}</span>}
           </div>
-          <h1 className="mt-3.5 text-[15px] leading-[20px] text-ink">{p.title}</h1>
-          {(showRating || reviews.sold) && <RatingSource name={reviews.sourceName} url={reviews.sourceUrl} className="mt-2.5" />}
+          <h1 className="mt-3.5 text-[15px] leading-[20px] text-ink"><span className="inline-block bg-[#d0202a] text-white text-[11px] leading-none font-medium px-1.5 py-[4px] rounded-[3px] mr-1.5 align-[1px]">Oficial</span>{p.title}</h1>
         </section>
 
         {/* Frete e prazo */}
@@ -94,7 +95,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
             {fFinal > 0
               ? <>Frete {varies && 'a partir de '}{f.coupon > 0 && <s className="text-[#bdbdbd]">{brl(fFull)}</s>} {brl(fFinal)}{f.coupon > 0 && ' com cupom'}</>
               : <><span className="text-shop font-medium">Frete grátis</span>{fFull > 0 && <> <s className="text-[#bdbdbd]">{brl(fFull)}</s> R$0,00 com cupom</>}</>}
-            <span className="block text-[12px] leading-4 text-[#757575] mt-0.5">Entrega em até {cfg.carrier.totalDays} dias pela {cfg.carrier.name}</span>
+            <span className="block text-[12px] leading-4 text-[#757575] mt-0.5">{deliveryText(ship)}</span>
           </span>
         </div>
 
@@ -113,12 +114,11 @@ export default async function ProductPage({ params, searchParams }: Props) {
             <section>
               <Link href={reviewsHref} className="px-3 h-[46px] flex items-center text-ink">
                 {showRating && <><span className="text-[19px] font-medium">{fmtRating(reviews.rating)}</span><I.Star className="w-4 h-4 text-star ml-1 mr-1.5" /></>}
-                <span className="text-[14px] font-medium">Avaliações do produto</span>
+                <span className="text-[14px] font-medium">Avaliações {from || 'do produto'}</span>
                 {showRating && <span className="text-[14px] ml-1.5">({fmtCount(reviews.total)})</span>}
                 <span className="ml-auto mr-1 text-[13px] text-[#757575]">Ver mais</span>
                 {chevron}
               </Link>
-              {showRating && <RatingSource name={reviews.sourceName} url={reviews.sourceUrl} className="px-3 pb-3 -mt-1.5" />}
               <div className="border-t border-line divide-y divide-line">
                 {reviews.items.slice(0, 4).map((r) => <ReviewItem key={r.id} r={r} />)}
               </div>

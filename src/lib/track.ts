@@ -16,6 +16,7 @@ export type TrackData = {
   postedAt: string | null;
   deliveredAt: string | null;
   deadline: string | null;
+  until: string | null; // data prometida na compra (AAAA-MM-DD)
   events: TrackEvent[]; // da mais antiga para a mais recente
 };
 
@@ -71,7 +72,10 @@ export async function lookupTracking(raw: string): Promise<TrackData | null> {
   const status: OrderStatus = order?.status ?? (deliveredAt ? 'delivered' : 'shipped');
 
   let deadline: string | null = null;
-  if (postedAt && status === 'shipped') {
+  const until = order?.delivery?.until ?? null;
+  if (until) {
+    if (status !== 'delivered' && status !== 'canceled') deadline = `${until}T23:59:59-03:00`;
+  } else if (postedAt && status === 'shipped') {
     const d = new Date(postedAt);
     d.setDate(d.getDate() + cfg.carrier.totalDays);
     deadline = d.toISOString();
@@ -88,6 +92,7 @@ export async function lookupTracking(raw: string): Promise<TrackData | null> {
     postedAt,
     deliveredAt,
     deadline,
+    until,
     events,
   };
 }

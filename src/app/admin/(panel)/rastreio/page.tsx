@@ -157,9 +157,9 @@ function RastreioAdmin() {
 
 /** Dia do prazo das encomendas a caminho. Fica vermelho quando passa. */
 function Term({ o, maxDays }: { o: Order; maxDays: number }) {
-  const t = o.status === 'shipped' ? deliveryTerm(o.events, maxDays) : null;
+  const t = o.status === 'shipped' ? deliveryTerm(o.events, maxDays, o.delivery?.until) : null;
   if (!t) return null;
-  const near = !t.late && t.total - t.day < 5;
+  const near = !t.late && t.total - t.day < Math.min(5, Math.ceil(t.total / 3));
   return <span className={cx('text-[12px] font-medium', t.late ? 'text-rose-700' : near ? 'text-amber-700' : 'text-slate-500')}>{t.late ? 'prazo vencido' : `dia ${t.day} de ${t.total}`}</span>;
 }
 

@@ -7,18 +7,20 @@ import { TrackSearch } from '@/components/carrier/client';
 import { OpenSac } from '@/components/carrier/sac';
 import { carrierFaq } from '@/lib/carrier-faq';
 import { carrierContacts } from '@/lib/site';
+import { promiseDays } from '@/lib/delivery';
 import { fmtPhone } from '@/lib/validators';
 
 export const dynamic = 'force-dynamic';
 
 export default async function CarrierHome() {
   const cfg = await getConfig();
-  const { name, totalDays: days } = cfg.carrier;
+  const { name } = cfg.carrier;
+  const days = promiseDays(cfg.delivery.options);
   const { wa, phone, email } = carrierContacts(cfg);
   const address = cfg.carrier.address;
 
   const facts = [
-    { Icon: CalendarClock, big: `Até ${days} dias`, small: 'prazo máximo, contado a partir da postagem' },
+    { Icon: CalendarClock, big: `Até ${days} ${days === 1 ? 'dia' : 'dias'}`, small: 'a data da sua entrega aparece no rastreio' },
     { Icon: MapPinned, big: 'Todo o Brasil', small: 'entregas em todos os estados' },
     { Icon: Route, big: `${TRACKING_STAGES.length} etapas`, small: 'acompanhadas do pedido até a sua porta' },
   ];
@@ -33,7 +35,7 @@ export default async function CarrierHome() {
   const glossary = [
     { s: 'Pedido recebido', d: 'O pedido foi registrado e o código de rastreio já existe. Ainda não há encomenda em transporte.' },
     { s: 'Pagamento confirmado', d: 'A loja confirmou o pagamento e liberou o pedido para separação.' },
-    { s: 'Objeto postado', d: 'A encomenda entrou na rede de transporte. É a partir daqui que o prazo de entrega conta.' },
+    { s: 'Objeto postado', d: 'A encomenda entrou na rede de transporte e está a caminho.' },
     { s: 'Em trânsito', d: 'A encomenda está viajando entre centros de distribuição. Em trechos longos pode passar alguns dias sem nova movimentação.' },
     { s: 'Saída para entrega', d: 'A encomenda está com o entregador, a caminho do endereço.' },
     { s: 'Objeto entregue', d: 'A entrega foi concluída no endereço informado.' },

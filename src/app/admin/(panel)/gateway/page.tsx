@@ -30,7 +30,7 @@ export default function GatewayPage() {
   const webhookUrl = `${cfg.store.siteUrl || origin}/api/webhook/pix`;
 
   async function onSave() {
-    if (!g.pixEnabled && !g.cardEnabled) return toast.show('Deixe pelo menos um método de pagamento ativo.', 'error');
+    if (!g.pixEnabled && !g.cardOn) return toast.show('Deixe pelo menos um método de pagamento ativo.', 'error');
     const ok = await save('gateway');
     toast.show(ok ? 'Pagamento salvo.' : lastError.current || 'Não foi possível salvar.', ok ? 'ok' : 'error');
   }
@@ -75,10 +75,10 @@ export default function GatewayPage() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-        <Card title="Métodos aceitos no checkout" desc="O cliente só vê os métodos ligados." icon={Wallet}>
+        <Card title="Métodos aceitos no checkout" desc="O cliente só consegue pagar com os métodos ligados." icon={Wallet}>
           <div className="divide-y divide-slate-100 -my-1">
             <Toggle icon={QrCode} label="Pix" desc="QR Code e copia e cola na hora." checked={!!g.pixEnabled} onChange={(v) => patch('gateway', { pixEnabled: v })} />
-            <Toggle icon={CreditCard} label="Cartão de crédito" desc="À vista, pago na própria loja." checked={!!g.cardEnabled} onChange={(v) => patch('gateway', { cardEnabled: v })} />
+            <Toggle icon={CreditCard} label="Cartão de crédito" desc={g.cardOn ? 'À vista, pago na própria loja.' : 'Desligado: aparece no checkout como “Indisponível no momento”.'} checked={!!g.cardOn} onChange={(v) => patch('gateway', { cardOn: v })} />
           </div>
         </Card>
 

@@ -1,6 +1,7 @@
 'use client';
 import { createContext, useContext } from 'react';
 import type { Catalog } from '@/data/products';
+import type { DeliveryOption } from '@/lib/delivery';
 
 export type ShopInfo = {
   catalog: Catalog; // estoque limitado a 10 por modelo: o número real não sai do servidor
@@ -8,6 +9,9 @@ export type ShopInfo = {
   storeName: string;
   carrierName: string;
   maxDays: number;
+  delivery: DeliveryOption[]; // só as opções ligadas
+  freeShipping: boolean;
+  cardOn: boolean;
   carrierUrl: string; // domínio próprio da transportadora, ou vazio
 };
 

@@ -53,8 +53,7 @@ export function ReviewList({ items }: { items: Review[] }) {
               <span className="ml-auto text-[11px] text-ink-faint">{fmtDate(r.date)}</span>
             </div>
             <div className="mt-1"><Stars n={r.rating} /></div>
-            {r.source && <div className="text-[11px] text-ink-faint">Avaliação feita no anúncio {r.source}</div>}
-            {r.variation && <div className="text-[11px] text-ink-faint">Modelo: {r.variation}</div>}
+            {r.variation && <div className="text-[11px] text-ink-faint">Modelo: {r.variation}{r.source && ` · compra na ${r.source}`}</div>}
             <p className="text-[14px] text-ink mt-2 leading-snug">{r.text}</p>
             {r.photos.length > 0 && (
               <div className="mt-3 flex gap-2 overflow-x-auto no-scrollbar">

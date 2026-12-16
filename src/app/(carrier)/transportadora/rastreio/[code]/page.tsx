@@ -131,7 +131,7 @@ function Result({ data, code, wa, email }: { data: TrackData; code: string; wa: 
   const shown = data.trackingCode || code;
   const canceled = data.status === 'canceled';
   const delivered = data.status === 'delivered';
-  const term = data.deadline ? deliveryTerm(data.events, data.maxDays) : null;
+  const term = data.deadline && data.status === 'shipped' ? deliveryTerm(data.events, data.maxDays, data.until ?? undefined) : null;
   const bar = delivered ? 'bg-emerald-500' : 'bg-rn';
 
   const facts: { Icon: LucideIcon; label: string; value: string; note?: string }[] = [];
@@ -139,7 +139,7 @@ function Result({ data, code, wa, email }: { data: TrackData; code: string; wa: 
   if (data.createdAt) facts.push({ Icon: ClipboardList, label: 'Registrado em', value: fmtFull(data.createdAt) });
   if (!canceled) facts.push({ Icon: PackagePlus, label: 'Postado em', value: data.postedAt ? fmtFull(data.postedAt) : 'Aguardando postagem' });
   if (delivered && data.deliveredAt) facts.push({ Icon: PackageCheck, label: 'Entregue em', value: fmtFull(data.deliveredAt) });
-  else if (data.deadline) facts.push({ Icon: CalendarClock, label: 'Entrega até', value: fmtDay(data.deadline), note: `prazo máximo de ${data.maxDays} dias após a postagem` });
+  else if (data.deadline) facts.push({ Icon: CalendarClock, label: 'Entrega até', value: fmtDay(data.deadline), note: data.until ? 'data informada na compra' : `prazo máximo de ${data.maxDays} dias após a postagem` });
   else if (!canceled && !delivered) facts.push({ Icon: CalendarClock, label: 'Prazo máximo', value: `${data.maxDays} dias`, note: 'contados a partir da postagem' });
   if (last) facts.push({ Icon: Clock, label: 'Última atualização', value: fmtFull(last.date) });
 

@@ -1,6 +1,7 @@
 'use client';
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { AtSign, Building2, CalendarClock, Code2, ExternalLink, FlaskConical, Globe, KeyRound, MapPin, PackageCheck, PackagePlus, Phone, PlugZap, Trash2, Truck, Type } from 'lucide-react';
+import { AtSign, Building2, Code2, ExternalLink, FlaskConical, Globe, KeyRound, MapPin, PackageCheck, PackagePlus, Phone, PlugZap, Trash2, Truck, Type } from 'lucide-react';
 import { api, Btn, Card, CopyBtn, Field, Loading, Notice, PageHeader, Pill, SaveBar, Toggle, cx, inputCls, useConfig, useToast } from '@/components/admin/ui';
 import { cleanDomain, validDomain } from '@/lib/carrier-url';
 import { fmtCnpj, fmtPhone, onlyDigits, validCnpj } from '@/lib/validators';
@@ -16,12 +17,10 @@ export default function TransportadoraAdmin() {
   const c = cfg.carrier;
 
   async function onSave() {
-    const days = Number(c.totalDays);
-    if (!Number.isInteger(days) || days < 1 || days > 120) return toast.show('O prazo máximo deve ser um número de dias entre 1 e 120.', 'error');
     if (c.baseUrl && !/^https?:\/\//i.test(c.baseUrl)) return toast.show('A URL base precisa começar com https://', 'error');
     const phone = onlyDigits(c.phone);
     if (phone && phone.length !== 10 && phone.length !== 11) return toast.show('Telefone: use DDD + número, sem o 55. Ex.: 11987654321', 'error');
-    const ok = await save('carrier', { ...cfg, carrier: { ...c, phone, totalDays: days, baseUrl: (c.baseUrl || '').trim() } });
+    const ok = await save('carrier', { ...cfg, carrier: { ...c, phone, baseUrl: (c.baseUrl || '').trim() } });
     toast.show(ok ? 'Transportadora salva.' : lastError.current || 'Não foi possível salvar.', ok ? 'ok' : 'error');
   }
 
@@ -50,7 +49,7 @@ export default function TransportadoraAdmin() {
       <div className="mb-4"><DomainCard c={c} dirty={dirty} onChange={(v) => patch('carrier', { domain: v })} onChecked={reload} toast={toast.show} /></div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-        <Card title="Dados da transportadora" desc="Nome e prazo aparecem também no checkout e nos e-mails; CNPJ, endereço e telefone, no site da transportadora." icon={Truck}>
+        <Card title="Dados da transportadora" desc="O nome aparece também no checkout e nos e-mails; CNPJ, endereço e telefone, no site da transportadora." icon={Truck}>
           <div className="space-y-4">
             <Field icon={Type} label="Nome exibido ao cliente" value={c.name} onChange={(v) => patch('carrier', { name: v })} />
             <Field icon={Building2} label="CNPJ" value={c.cnpj} onChange={(v) => patch('carrier', { cnpj: v })} placeholder="00.000.000/0000-00" mono
@@ -61,8 +60,7 @@ export default function TransportadoraAdmin() {
               hint="DDD + número. Celular também vira botão de WhatsApp. Em branco, vale o contato da loja." ok={/^\d{10,11}$/.test(onlyDigits(c.phone)) ? fmtPhone(c.phone) : undefined} />
             <Field icon={AtSign} label="E-mail do SAC" value={c.sacEmail} onChange={(v) => patch('carrier', { sacEmail: v.trim() })} placeholder="sac@transportadora.com.br"
               hint="Aparece no site e recebe as respostas dos e-mails de rastreio. Para ter caixa de entrada, veja E-mails." />
-            <Field icon={CalendarClock} label="Prazo máximo de entrega (dias)" type="number" value={c.totalDays} onChange={(v) => patch('carrier', { totalDays: v })}
-              hint="Aparece no checkout, nos e-mails e no site da transportadora." />
+            <p className="text-[13px] text-slate-500 leading-snug">O prazo e as opções mostradas no checkout ficam em <Link href="/admin/entrega" className="text-brand font-semibold hover:underline">Entrega</Link>.</p>
             <div className="border-t border-slate-100 pt-1">
               <Toggle icon={PackageCheck} label="Marcar como enviado automaticamente" desc="No dia seguinte ao pagamento. Domingo e feriado nacional passam para o próximo dia. O cliente recebe o e-mail de postagem e o prazo começa a contar."
                 checked={!!c.autoShip} onChange={(v) => patch('carrier', { autoShip: v })} />

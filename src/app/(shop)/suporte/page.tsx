@@ -5,6 +5,7 @@ import { Faq } from '@/components/Faq';
 import { I } from '@/components/icons';
 import { ShopFooter } from '@/components/ShopFooter';
 import { pixCheaper } from '@/data/products';
+import { promiseDays } from '@/lib/delivery';
 import { getCatalog, getConfig } from '@/lib/page-data';
 
 export const dynamic = 'force-dynamic';
@@ -14,16 +15,17 @@ export default async function SuportePage() {
   const cfg = await getConfig();
   const cat = await getCatalog();
   const cupom = cat.coupons.length > 0;
-  const days = cfg.carrier.totalDays;
+  const days = promiseDays(cfg.delivery.options);
+  const cardOn = cfg.gateway.cardOn;
   const wa = (cfg.store.supportWhatsapp || '').replace(/\D/g, '');
   const hasWa = wa.length >= 12 && !/^550+$/.test(wa); // número de exemplo não vira botão
   const email = cfg.store.supportEmail;
 
   const FAQ = [
-    { q: 'Qual o prazo de entrega?', a: `O prazo máximo é de ${days} dias, pela ${cfg.carrier.name}. O prazo conta a partir da postagem.` },
+    { q: 'Qual o prazo de entrega?', a: `A data de entrega aparece no checkout, antes de você confirmar a compra, e na página de rastreio. Hoje o prazo é de até ${days} ${days === 1 ? 'dia' : 'dias'}.` },
     { q: 'Como rastrear meu pedido?', a: `Abra “Rastrear pedido”: você vai para o site da ${cfg.carrier.name}. Digite o código de rastreio (começa com RN) ou o número do seu pedido (começa com AS).` },
     { q: 'Quando recebo o código de rastreio?', a: 'Na hora. O código é gerado junto com o pedido: aparece na página de confirmação da compra e vai nos e-mails de pagamento confirmado e de envio.' },
-    { q: 'Quais as formas de pagamento?', a: pixCheaper(cat) ? `Pix (${cupom ? 'com os cupons e desconto' : 'com desconto'}) ou cartão de crédito, pelo preço normal.` : 'Pix ou cartão de crédito, pelo mesmo preço.' },
+    { q: 'Quais as formas de pagamento?', a: !cardOn ? 'Pix. O cartão de crédito está indisponível no momento.' : pixCheaper(cat) ? `Pix (${cupom ? 'com os cupons e desconto' : 'com desconto'}) ou cartão de crédito, pelo preço normal.` : 'Pix ou cartão de crédito, pelo mesmo preço.' },
     ...(cupom ? [{ q: 'Como uso o cupom?', a: 'Não precisa digitar nada: os cupons entram sozinhos no pagamento por Pix, e o cupom de frete vale para qualquer forma de pagamento.' }] : []),
     { q: 'Posso trocar o modelo depois de comprar?', a: 'Se o pedido ainda não foi postado, fale com o suporte informando o número do pedido.' },
     { q: 'Posso desistir da compra?', a: 'Sim. Em compras pela internet você tem 7 dias após o recebimento para desistir (art. 49 do Código de Defesa do Consumidor). Peça em Trocas e devoluções, com o número do pedido e o seu e-mail.' },

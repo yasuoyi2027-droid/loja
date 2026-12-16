@@ -8,7 +8,7 @@ import { trackPurchase } from '@/lib/pixel';
 import { I } from '@/components/icons';
 import { useShop } from '@/components/ShopContext';
 
-type OrderInfo = { id: string; status: string; method: 'pix' | 'card'; total: number; units: number; pixCode: string | null; pixQr: string | null; canMakePix: boolean; review: boolean; trackingCode: string | null };
+type OrderInfo = { id: string; status: string; method: 'pix' | 'card'; total: number; units: number; pixCode: string | null; pixQr: string | null; canMakePix: boolean; review: boolean; trackingCode: string | null; delivery: { name: string; text: string } | null };
 
 export default function ObrigadoPage() {
   return (
@@ -19,7 +19,7 @@ export default function ObrigadoPage() {
 }
 
 function ObrigadoInner() {
-  const { carrierName, maxDays } = useShop();
+  const { carrierName } = useShop();
   const orderId = useSearchParams().get('order') || '';
   const [order, setOrder] = useState<OrderInfo | null>(null);
   const [state, setState] = useState<'loading' | 'ok' | 'notfound' | 'error'>('loading');
@@ -185,8 +185,8 @@ function ObrigadoInner() {
           <div className="font-bold text-sm text-ink mb-1">Próximos passos</div>
           <ol className="list-decimal pl-4 space-y-1">
             <li>Confirmação do pagamento.</li>
-            <li>Envio pela {carrierName}. Seu código de rastreio já está ativo e também vai por e-mail.</li>
-            <li>Entrega em até {maxDays} dias. Acompanhe pelo site da transportadora.</li>
+            <li>Envio da encomenda{order.delivery ? ` (${order.delivery.name})` : ''}. Seu código de rastreio já está ativo e também vai por e-mail.</li>
+            <li>{order.delivery ? `${order.delivery.text}.` : 'Entrega no seu endereço.'} Acompanhe pelo código de rastreio.</li>
           </ol>
         </section>
 

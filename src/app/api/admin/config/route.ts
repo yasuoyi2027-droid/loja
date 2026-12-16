@@ -1,8 +1,10 @@
 import { NextResponse } from 'next/server';
+import crypto from 'node:crypto';
 import { DB, type Config } from '@/lib/db';
 import { auditHere, isAdmin } from '@/lib/auth';
 import { requestHost } from '@/lib/carrier-host';
 import { cleanDomain, validDomain } from '@/lib/carrier-url';
+import type { DeliveryOption } from '@/lib/delivery';
 import { cleanCnpj, onlyDigits, validCnpj, validEmail } from '@/lib/validators';
 
 export const dynamic = 'force-dynamic';
@@ -66,9 +68,9 @@ function clean(body: any, cur: Config, host: string) {
   if (body.gateway) {
     const g = body.gateway;
     const provider = ['ironpay', 'mercadopago', 'pagarme', 'asaas', 'maree', 'custom'].includes(g.provider) ? g.provider : cur.gateway.provider;
-    if (!bool(g.pixEnabled) && !bool(g.cardEnabled)) throw new Invalid('Deixe pelo menos um método de pagamento ativo.');
+    if (!bool(g.pixEnabled) && !bool(g.cardOn)) throw new Invalid('Deixe pelo menos um método de pagamento ativo.');
     out.gateway = {
-      provider, offerHash: hashCode(g.offerHash, 'Código da oferta'), productHash: hashCode(g.productHash, 'Código do produto'), publicKey: text(g.publicKey, 400), pixEnabled: bool(g.pixEnabled), cardEnabled: bool(g.cardEnabled),
+      provider, offerHash: hashCode(g.offerHash, 'Código da oferta'), productHash: hashCode(g.productHash, 'Código do produto'), publicKey: text(g.publicKey, 400), pixEnabled: bool(g.pixEnabled), cardOn: bool(g.cardOn),
       secretKey: track('chave do gateway', secret(g.secretKey, cur.gateway.secretKey, 'Chave secreta'), cur.gateway.secretKey),
       webhookSecret: track('segredo do webhook', secret(g.webhookSecret, cur.gateway.webhookSecret, 'Segredo do webhook'), cur.gateway.webhookSecret),
     };
@@ -108,6 +110,23 @@ function clean(body: any, cur: Config, host: string) {
       apiKey: track('chave da transportadora', secret(c.apiKey, cur.carrier.apiKey, 'Chave da API'), cur.carrier.apiKey),
     };
   }
+  if (body.delivery) {
+    const list: unknown[] = Array.isArray(body.delivery.options) ? body.delivery.options : [];
+    if (list.length > 10) throw new Invalid('No máximo 10 opções de entrega.');
+    const options = list.map((v): DeliveryOption => {
+      const o = (v ?? {}) as Record<string, unknown>;
+      const name = text(o.name, 40);
+      if (!name) throw new Invalid('Dê um nome para cada opção de entrega.');
+      const date = text(o.date, 10);
+      if (date && (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date)))) throw new Invalid(`${name}: data inválida.`);
+      const price = Math.round(Number(String(o.price ?? 0).replace(',', '.')) * 100) / 100;
+      if (!(price >= 0 && price <= 1000)) throw new Invalid(`${name}: acréscimo no frete inválido.`);
+      return { id: text(o.id, 20).replace(/[^\w-]/g, '') || crypto.randomBytes(4).toString('hex'), name, text: text(o.text, 80) || 'Receba até {data}', days: int(o.days, 1, 120, `${name}, dias para entregar`), date, price, active: bool(o.active) };
+    });
+    if (!options.some((o) => o.active)) throw new Invalid('Deixe pelo menos uma opção de entrega ligada.');
+    if (new Set(options.map((o) => o.id)).size !== options.length) throw new Invalid('Opção de entrega repetida. Recarregue a página e tente de novo.');
+    out.delivery = { options };
+  }
   if (body.store) {
     const s = body.store;
     const name = text(s.name, 60);
@@ -142,7 +161,7 @@ export async function POST(req: Request) {
   try {
     const { out, changedSecrets } = clean(body, await DB.config.get(), requestHost(req.headers));
     const next = await DB.config.patch(out);
-    const names: Record<string, string> = { pixel: 'pixels', gateway: 'pagamento', email: 'e-mails', carrier: 'transportadora', store: 'loja' };
+    const names: Record<string, string> = { pixel: 'pixels', gateway: 'pagamento', email: 'e-mails', carrier: 'transportadora', delivery: 'entrega', store: 'loja' };
     await auditHere('config', Object.keys(out).map((k) => names[k]).join(', '));
     for (const c of changedSecrets) await auditHere('secret', c);
     return NextResponse.json({ ok: true, config: publicView(next) });

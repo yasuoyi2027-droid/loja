@@ -75,13 +75,17 @@ export function carrierStep(status: string, events: { status: string }[]): numbe
   return 0;
 }
 
-/** Contagem do prazo a partir da postagem registrada. Só datas: não diz nada sobre onde a encomenda está. */
-export function deliveryTerm(events: { date: string; status: string }[] | undefined, totalDays: number, now = Date.now()) {
+/**
+ * Contagem do prazo a partir da postagem registrada. Só datas: não diz nada sobre onde a encomenda está.
+ * `until` (AAAA-MM-DD) é a data prometida na compra; sem ela, vale o número de dias.
+ */
+export function deliveryTerm(events: { date: string; status: string }[] | undefined, totalDays: number, until?: string, now = Date.now()) {
   const posted = events?.find((e) => /objeto postado/i.test(e.status));
   const start = posted ? new Date(posted.date).getTime() : NaN;
   if (isNaN(start)) return null;
-  const limit = start + totalDays * 864e5;
-  return { start, limit, day: Math.min(totalDays, Math.max(1, Math.ceil((now - start) / 864e5))), total: totalDays, late: now > limit };
+  const limit = until ? Date.parse(`${until}T23:59:59-03:00`) : start + totalDays * 864e5;
+  const total = until ? Math.max(1, Math.ceil((limit - start) / 864e5)) : totalDays;
+  return { start, limit, day: Math.min(total, Math.max(1, Math.ceil((now - start) / 864e5))), total, late: now > limit };
 }
 
 // Feriados nacionais de data fixa (MM-DD): nesses dias e aos domingos não há postagem

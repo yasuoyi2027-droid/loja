@@ -34,9 +34,10 @@ export function freightFor(c: Catalog, units: number, uf?: string) {
 
 /**
  * Sem método escolhido, calcula como "outros métodos" (o maior valor).
+ * `extra` é o acréscimo da opção de entrega escolhida.
  * Retorna null se algum item for inválido ou não estiver mais à venda.
  */
-export function priceOrder(c: Catalog, input: { sku: string; qty: number }[], method: PayMethod | '', uf?: string): PricedOrder | null {
+export function priceOrder(c: Catalog, input: { sku: string; qty: number }[], method: PayMethod | '', uf?: string, extra = 0): PricedOrder | null {
   if (!Array.isArray(input) || input.length === 0) return null;
   const lines: PricedLine[] = [];
   for (const l of input) {
@@ -54,7 +55,8 @@ export function priceOrder(c: Catalog, input: { sku: string; qty: number }[], me
   const itemsTotal = method === 'pix' ? pixTotal : othersTotal;
   const pixGap = method === 'pix' ? r2(othersTotal - pixTotal) : 0;
   const coupons = Math.min(sumCoupons(c, 'produto'), pixGap);
-  const f = freightFor(c, units, uf);
+  const std = freightFor(c, units, uf);
+  const f = { full: r2(std.full + extra), coupon: std.coupon, final: r2(std.final + extra) };
   const total = r2(itemsTotal + f.final);
   return {
     lines, units, gross, productDiscount: r2(gross - othersTotal), coupons, pixDiscount: r2(pixGap - coupons), itemsTotal,

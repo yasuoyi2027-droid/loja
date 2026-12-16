@@ -105,7 +105,7 @@ function carrierMail({ o, cfg, subject, pill, title, text, latest }: CarrierMail
     block(steps(carrierStep(o.status, o.events ?? []), done), 26),
     block(rows(RN, [
       ['Destino', `${esc(o.address.city)}/${esc(o.address.state)}`],
-      ...(done ? [] : [['Prazo máximo', limit ? `até ${day(limit)}` : `${carrier.totalDays} dias após a postagem`] as [string, string]]),
+      ...(done ? [] : o.delivery ? [['Entrega', `até ${day(new Date(`${o.delivery.until}T12:00:00-03:00`))}`] as [string, string]] : [['Prazo máximo', limit ? `até ${day(limit)}` : `${carrier.totalDays} dias após a postagem`] as [string, string]]),
       ['Remetente', esc(store.name)],
       ['Pedido', esc(o.id)],
     ]), 20),
@@ -147,12 +147,12 @@ export function mailMovement(o: Order, cfg: Config, ev: TrackingEvent) {
 
 /** Aviso automático de prazo: dias desde a postagem, data limite e a última movimentação registrada. Não cria etapa nenhuma. */
 export function mailProgress(o: Order, cfg: Config, now = Date.now()) {
-  const t = deliveryTerm(o.events, cfg.carrier.totalDays, now)!;
+  const t = deliveryTerm(o.events, cfg.carrier.totalDays, o.delivery?.until, now)!;
   const last = [...(o.events ?? [])].sort((a, b) => +new Date(b.date) - +new Date(a.date))[0];
   return carrierMail({
     o, cfg, subject: `Encomenda ${code(o)}: dia ${t.day} de ${t.total} do prazo de entrega`,
     pill: carrierStep(o.status, o.events ?? []) === 3 ? 'Saiu para entrega' : 'Em transporte', title: 'Sua encomenda está dentro do prazo',
-    text: `Hoje é o dia <b>${t.day} de ${t.total}</b> do prazo máximo, contado a partir da postagem. A data limite é <b>${day(new Date(t.limit))}</b>, mas a encomenda pode chegar antes. A última movimentação registrada foi “${esc(last.status)}”, em ${day(last.date)}. Se você já recebeu, desconsidere este aviso.`,
+    text: `Hoje é o dia <b>${t.day} de ${t.total}</b> do prazo, contado a partir da postagem. A data limite é <b>${day(new Date(t.limit))}</b>, mas a encomenda pode chegar antes. A última movimentação registrada foi “${esc(last.status)}”, em ${day(last.date)}. Se você já recebeu, desconsidere este aviso.`,
   });
 }
 

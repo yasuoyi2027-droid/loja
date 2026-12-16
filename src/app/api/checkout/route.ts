@@ -6,6 +6,7 @@ import { cardProblem, validCpf, validEmail } from '@/lib/validators';
 import { ironpayReady } from '@/lib/ironpay';
 import { chargeCard, makePix } from '@/lib/payments';
 import { publicOrigin } from '@/lib/origin';
+import { activeOptions, promise } from '@/lib/delivery';
 import { priceOrder } from '@/lib/pricing';
 import { UFS } from '@/data/products';
 import { dbMode } from '@/lib/sqlite';
@@ -37,15 +38,19 @@ export async function POST(req: Request) {
     if (method !== 'pix' && method !== 'card') {
       return NextResponse.json({ ok: false, error: 'Escolha um método de pagamento.' }, { status: 400 });
     }
-    if ((method === 'pix' && !cfg.gateway.pixEnabled) || (method === 'card' && !cfg.gateway.cardEnabled)) {
+    if ((method === 'pix' && !cfg.gateway.pixEnabled) || (method === 'card' && !cfg.gateway.cardOn)) {
       return NextResponse.json({ ok: false, error: 'Método de pagamento indisponível no momento.' }, { status: 400 });
     }
 
     // Preço: o servidor recalcula a partir do catálogo. Nada de preço/total vindo do navegador é usado.
     const catalog = await DB.catalog.get();
     const uf = clean(body?.addr?.state, 2).toUpperCase();
+    // opção de entrega: a escolhida ou, para telas abertas antes da mudança, a primeira ligada
+    const options = activeOptions(cfg.delivery.options);
+    const ship = body?.delivery ? options.find((o) => o.id === body.delivery) : options[0];
+    if (!ship) return NextResponse.json({ ok: false, code: 'delivery', error: 'Esta opção de entrega saiu do ar. Escolha outra para continuar.' }, { status: 409 });
     const rawItems = Array.isArray(body?.items) ? body.items : [];
-    const priced = priceOrder(catalog, rawItems.slice(0, 40).map((i: any) => ({ sku: String(i?.variantSku ?? ''), qty: Number(i?.qty) })), method, uf);
+    const priced = priceOrder(catalog, rawItems.slice(0, 40).map((i: any) => ({ sku: String(i?.variantSku ?? ''), qty: Number(i?.qty) })), method, uf, ship.price);
     if (!priced) {
       return NextResponse.json({ ok: false, error: 'Carrinho inválido. Atualize a página e tente novamente.' }, { status: 400 });
     }
@@ -66,7 +71,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, error: 'Endereço incompleto. Revise seus dados de entrega.' }, { status: 400 });
     }
     if (!validCpf(customer.cpf)) {
-      return NextResponse.json({ ok: false, error: 'CPF inválido. Ele é necessário para a nota fiscal: confira os números no endereço.' }, { status: 400 });
+      return NextResponse.json({ ok: false, error: 'CPF inválido. Confira os números.' }, { status: 400 });
     }
     // o preço mudou desde que a tela abriu: mostra o novo valor antes de fechar a compra
     if (typeof body?.expected === 'number' && Math.abs(body.expected - priced.total) > 0.009) {
@@ -98,6 +103,7 @@ export async function POST(req: Request) {
       items: priced.lines.map((l) => ({ sku: l.sku, title: catalog.title, variant: l.name, qty: l.qty, price: l.unit })),
       subtotal: priced.itemsTotal,
       freight: priced.freight,
+      delivery: promise(ship),
       discount: Math.round((priced.coupons + priced.pixDiscount) * 100) / 100,
       total: priced.total,
       note: clean(body?.note, 200) || undefined,

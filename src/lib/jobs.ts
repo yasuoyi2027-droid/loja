@@ -27,7 +27,7 @@ async function followDeliveries(cfg: Config, started: number) {
   for (const { id } of await DB.orders.byStatus('shipped')) {
     if (Date.now() - started > BUDGET) break;
     const o = await DB.orders.get(id);
-    const term = o && o.status === 'shipped' ? deliveryTerm(o.events, carrier.totalDays) : null;
+    const term = o && o.status === 'shipped' ? deliveryTerm(o.events, carrier.totalDays, o.delivery?.until) : null;
     if (!o || !term) continue;
     const now = Date.now();
     const lastNews = Math.max(term.start, +new Date(o.progressAt || 0), ...(o.events ?? []).map((e) => +new Date(e.date)));
@@ -36,12 +36,12 @@ async function followDeliveries(cfg: Config, started: number) {
       // sem resposta do Resend o e-mail pode ter saído: conta como enviado para não repetir
       if (r.ok || r.reason === 'exception') await DB.orders.update(id, { progressAt: new Date(now).toISOString() });
     }
-    const stage = term.late ? 'late' : term.limit - now < 5 * 24 * HOUR ? 'near' : undefined;
+    const stage = term.late ? 'late' : term.limit - now < Math.min(5, Math.ceil(term.total / 3)) * 24 * HOUR ? 'near' : undefined;
     if (stage && o.termWarned !== stage && email.notifyEmail) {
       const code = o.trackingCode || id, limit = new Date(term.limit).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
       const r = await sendEmail(email.notifyEmail, mailNotice(cfg,
         stage === 'late' ? `Encomenda ${code} passou do prazo` : `Encomenda ${code} perto do fim do prazo`,
-        `${o.customer.name}, ${o.address.city}/${o.address.state}.\nPrazo de ${carrier.totalDays} dias: ${stage === 'late' ? 'terminou' : 'termina'} em ${limit}.\nSe já foi entregue, marque como entregue. Se não foi, confira onde está e fale com o cliente.`,
+        `${o.customer.name}, ${o.address.city}/${o.address.state}.\nPrazo de ${term.total} ${term.total === 1 ? 'dia' : 'dias'}: ${stage === 'late' ? 'terminou' : 'termina'} em ${limit}.\nSe já foi entregue, marque como entregue. Se não foi, confira onde está e fale com o cliente.`,
         `/admin/rastreio?id=${encodeURIComponent(id)}`));
       if (r.ok || r.reason === 'exception') await DB.orders.update(id, { termWarned: stage });
     }

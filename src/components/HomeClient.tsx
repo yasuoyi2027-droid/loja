@@ -15,7 +15,7 @@ import { I } from '@/components/icons';
 type HomeReview = { user: string; text: string; variation?: string };
 
 export function HomeClient({ rating, total, sold, source, review, footer }: { rating: number; total: number; sold: string; source: string; review: HomeReview | null; footer: React.ReactNode }) {
-  const { catalog: PRODUCT, campaign, carrierName, maxDays } = useShop();
+  const { catalog: PRODUCT, campaign, maxDays, freeShipping, cardOn } = useShop();
   const MODELS = modelsOf(PRODUCT);
   const cupom = PRODUCT.coupons.length > 0;
   const [couponOpen, setCouponOpen] = useState(false);
@@ -62,7 +62,7 @@ export function HomeClient({ rating, total, sold, source, review, footer }: { ra
         {/* Benefícios */}
         <section className="mx-3 bg-white rounded-xl grid grid-cols-3 divide-x divide-gray-100 text-center py-2.5">
           {[
-            { Icon: I.Truck, t: PRODUCT.freight.free ? 'Frete grátis' : sumCoupons(PRODUCT, 'frete') > 0 ? 'Frete com desconto' : 'Entrega em todo o Brasil', c: 'text-emerald-600' },
+            { Icon: I.Truck, t: freeShipping ? 'Frete grátis' : sumCoupons(PRODUCT, 'frete') > 0 ? 'Frete com desconto' : 'Entrega em todo o Brasil', c: 'text-emerald-600' },
             cupom ? { Icon: I.Ticket, t: 'Cupom já aplicado', c: 'text-brand' } : { Icon: I.Pix, t: 'Pagamento no Pix', c: '' },
             { Icon: I.Shield, t: '7 dias para devolver', c: 'text-sky-600' },
           ].map(({ Icon, t, c }) => (
@@ -114,15 +114,15 @@ export function HomeClient({ rating, total, sold, source, review, footer }: { ra
                   {showRating && <><I.Star className="w-3 h-3 text-yellow-400" /> {fmtRating(rating)} ({fmtCount(total)})</>}
                   {showRating && sold && <span>·</span>}
                   {sold && <span>{sold} vendidos</span>}
+                  {source && <span>na {source}</span>}
                 </div>
               )}
-              {(showRating || sold) && source && <div className="text-[11px] text-ink-faint">no anúncio {source}</div>}
               <div className="mt-auto">
                 <div className="flex items-baseline gap-1.5">
                   <Price value={PRODUCT.pricePix} size={21} />
                   <span className="text-[11px] text-ink-faint line-through">{brl(PRODUCT.priceFrom)}</span>
                 </div>
-                <div className="text-[11px] text-ink-soft mt-0.5">{priceNote(PRODUCT)}{pixCheaper(PRODUCT) && <> · ou {brl(PRODUCT.priceOthers)} no cartão</>}</div>
+                <div className="text-[11px] text-ink-soft mt-0.5">{priceNote(PRODUCT)}{cardOn && pixCheaper(PRODUCT) && <> · ou {brl(PRODUCT.priceOthers)} no cartão</>}</div>
               </div>
             </div>
           </Link>
@@ -168,7 +168,7 @@ export function HomeClient({ rating, total, sold, source, review, footer }: { ra
               )}
               <div className="flex-1 min-w-0">
                 <p className="text-[12.5px] text-ink leading-snug line-clamp-3">“{review.text}”</p>
-                <div className="text-[11px] text-ink-faint mt-1">{review.user}{review.variation ? ` · ${review.variation}` : ''}{source && ` · ${source}`}</div>
+                <div className="text-[11px] text-ink-faint mt-1">{review.user}{review.variation ? ` · ${review.variation}` : ''}{source && ` · na ${source}`}</div>
               </div>
             </div>
           </Link>
@@ -183,7 +183,7 @@ export function HomeClient({ rating, total, sold, source, review, footer }: { ra
               cupom
                 ? { t: 'Pague com os cupons', d: `${brl(PRODUCT.pricePix)} no Pix. Os cupons já entram sozinhos no pedido.`, href: productHref }
                 : { t: 'Faça o pedido', d: `${brl(PRODUCT.pricePix)} ${priceNote(PRODUCT)}. O código de rastreio sai na hora.`, href: productHref },
-              { t: 'Acompanhe a entrega', d: `Envio pela ${carrierName} para todo o Brasil, em até ${maxDays} dias, com rastreio.`, href: '/transportadora' },
+              { t: 'Acompanhe a entrega', d: `Para todo o Brasil, em até ${maxDays} ${maxDays === 1 ? 'dia' : 'dias'}, com código de rastreio.`, href: '/transportadora' },
             ].map((s, i) => (
               <li key={s.t}>
                 <Link href={s.href} className="flex items-start gap-3">

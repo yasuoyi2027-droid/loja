@@ -36,7 +36,7 @@ export default async function LojaPage({ searchParams }: { searchParams: Promise
             </div>
           </div>
           <div className="grid grid-cols-3 text-center mt-4 text-[13px]">
-            <div><div className="font-bold">{showRating ? fmtRating(reviews.rating) : '—'}</div><div className="text-[11px] text-white/70">{showRating ? `${fmtCount(reviews.total)} avaliações` : 'Avaliações'}{showRating && reviews.sourceName && <span className="block">{reviews.sourceName}</span>}</div></div>
+            <div><div className="font-bold">{showRating ? fmtRating(reviews.rating) : '—'}</div><div className="text-[11px] text-white/70">{showRating ? `${fmtCount(reviews.total)} avaliações` : 'Avaliações'}{showRating && reviews.sourceName && ` na ${reviews.sourceName}`}</div></div>
             <div className="border-x border-white/20"><div className="font-bold">{MODELS.length}</div><div className="text-[11px] text-white/70">Modelos</div></div>
             <div><div className="font-bold">{brl(PRODUCT.pricePix)}</div><div className="text-[11px] text-white/70">{pixCheaper(PRODUCT) ? 'no Pix' : 'à vista'}</div></div>
           </div>

@@ -4,6 +4,7 @@ import { PixelBoot } from '@/components/PixelBoot';
 import { ShopProvider } from '@/components/ShopContext';
 import { getConfig, getCatalog } from '@/lib/page-data';
 import { campaign } from '@/lib/site';
+import { activeOptions, promiseDays } from '@/lib/delivery';
 import { carrierUrl } from '@/lib/carrier-url';
 import { publicOrigin } from '@/lib/origin';
 import { runJobsIfDue } from '@/lib/jobs';
@@ -12,8 +13,8 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { store } = await getConfig();
-  const description = 'Espelho de corpo inteiro 170x70 com moldura de alumínio. Pague no Pix ou no cartão e acompanhe a entrega pelo código de rastreio.';
+  const { store, gateway } = await getConfig();
+  const description = `Espelho de corpo inteiro 170x70 com moldura de alumínio. Pague no Pix${gateway.cardOn ? ' ou no cartão' : ''} e acompanhe a entrega pelo código de rastreio.`;
   return {
     metadataBase: new URL(await publicOrigin()),
     title: { default: `${store.name} | Espelho de corpo inteiro 170x70`, template: `%s | ${store.name}` },
@@ -27,9 +28,10 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
   after(runJobsIfDue);
   const cfg = await getConfig();
   const catalog = await getCatalog();
+  const delivery = activeOptions(cfg.delivery.options);
   const shown = { ...catalog, variants: catalog.variants.filter((v) => v.active).map((v) => ({ ...v, stock: Math.min(10, v.stock) })) };
   return (
-    <ShopProvider value={{ catalog: shown, campaign: campaign(cfg), storeName: cfg.store.name, carrierName: cfg.carrier.name, maxDays: cfg.carrier.totalDays, carrierUrl: carrierUrl(cfg) }}>
+    <ShopProvider value={{ catalog: shown, campaign: campaign(cfg), storeName: cfg.store.name, carrierName: cfg.carrier.name, maxDays: promiseDays(cfg.delivery.options), delivery, freeShipping: catalog.freight.free && delivery[0].price === 0, cardOn: cfg.gateway.cardOn, carrierUrl: carrierUrl(cfg) }}>
       <div className="mobile-shell">{children}</div>
       <PixelBoot />
     </ShopProvider>

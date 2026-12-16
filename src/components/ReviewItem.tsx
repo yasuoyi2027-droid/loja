@@ -14,8 +14,7 @@ export function ReviewItem({ r }: { r: Review }) {
       <div className="flex gap-[3px] mt-2" role="img" aria-label={`Nota ${r.rating} de 5`}>
         {[1, 2, 3, 4, 5].map((n) => <I.Star key={n} className={`w-3 h-3 ${n <= r.rating ? 'text-star' : 'text-gray-300'}`} />)}
       </div>
-      {r.source && <div className="text-[12px] text-[#757575] mt-2">Avaliação feita no anúncio {r.source}</div>}
-      {r.variation && <div className="text-[13px] text-[#757575] mt-2">Variação: {r.variation}</div>}
+      {r.variation && <div className="text-[13px] text-[#757575] mt-2">Variação: {r.variation}{r.source && ` · compra na ${r.source}`}</div>}
       <p className="text-[14px] text-ink mt-1.5 leading-5">{r.text}</p>
       {r.photos.length > 0 && (
         <div className="mt-2.5 grid grid-cols-3 gap-1.5">

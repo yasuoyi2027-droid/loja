@@ -2,6 +2,7 @@
 import crypto from 'node:crypto';
 import { db, kvGet, kvSet, tx } from './sqlite';
 import { DEFAULT_CATALOG, RETIRED_IMAGES, type Catalog } from '@/data/products';
+import { DEFAULT_OPTIONS, type DeliveryOption, type OrderDelivery } from './delivery';
 import { rnCheckDigit, type TrackingEvent, type OrderStatus } from './tracking';
 
 export type ReturnKind = 'troca' | 'devolucao' | 'defeito';
@@ -33,6 +34,7 @@ export type Order = {
   items: Array<{ sku: string; title: string; variant: string; qty: number; price: number }>;
   subtotal: number;
   freight: number;
+  delivery?: OrderDelivery; // opção escolhida e data prometida. Pedidos antigos não têm: vale carrier.totalDays
   discount: number;
   total: number;
   note?: string;
@@ -67,7 +69,7 @@ export type Config = {
     productHash?: string;
     webhookSecret?: string;
     pixEnabled: boolean;
-    cardEnabled: boolean;
+    cardOn: boolean; // desligado = aparece no checkout como indisponível no momento
   };
   email: {
     resendApiKey?: string;
@@ -82,7 +84,7 @@ export type Config = {
     name: string;
     baseUrl?: string;
     apiKey?: string;
-    totalDays: number;
+    totalDays: number; // prazo, a partir da postagem, dos pedidos feitos antes das opções de entrega
     autoShip: boolean; // marca como enviado no dia seguinte ao pagamento
     autoShipHour: number; // a partir de que hora (Brasília)
     cnpj?: string;
@@ -94,6 +96,7 @@ export type Config = {
     inboundKeyHash?: string; // chave que o seu sistema usa para falar com a loja (só o hash é guardado)
     inboundKeyHint?: string;
   };
+  delivery: { options: DeliveryOption[] };
   store: {
     name: string;
     supportEmail: string;
@@ -118,23 +121,21 @@ export type Review = {
   date: string; // AAAA-MM-DD
   text: string;
   photos: string[];
-  source?: string; // feita em outro site: "Lopazzi na Shopee"
+  source?: string; // compra feita em outro site: "Shopee"
 };
 export type ReviewData = {
   rating: number; // nota média exibida
   total: number; // total de avaliações exibido
   sold: string; // "10mil+", "320"… vazio = não mostra
   items: Review[];
-  sourceName: string; // anúncio de onde vêm nota, total e vendidos; vazio = números da própria loja
-  sourceUrl: string;
+  sourceName: string; // site de onde vêm nota, total e vendidos; vazio = números da própria loja
 };
 
 export const DEFAULT_REVIEWS: ReviewData = {
   rating: 4.9,
   total: 6100,
   sold: '10mil+',
-  sourceName: 'Lopazzi na Shopee',
-  sourceUrl: 'https://shopee.com.br/product/831755482/23497987706',
+  sourceName: 'Shopee',
   items: [
     {
       id: 'seed-1',
@@ -144,7 +145,7 @@ export const DEFAULT_REVIEWS: ReviewData = {
       date: '2026-11-28',
       text: 'Ele é lindo, opção de parede ou de pé, parece ter muita qualidade, veio muito bem embalado.',
       photos: [],
-      source: 'Lopazzi na Shopee',
+      source: 'Shopee',
     },
   ],
 };
@@ -156,7 +157,7 @@ export const DEFAULT_CONFIG: Config = {
     tiktokId: '',
     events: { PageView: true, ViewContent: true, AddToCart: true, InitiateCheckout: true, AddPaymentInfo: true, Purchase: true, PurchaseOnPixGenerated: false },
   },
-  gateway: { provider: 'ironpay', publicKey: '', secretKey: '', offerHash: '', productHash: '', webhookSecret: '', pixEnabled: true, cardEnabled: true },
+  gateway: { provider: 'ironpay', publicKey: '', secretKey: '', offerHash: '', productHash: '', webhookSecret: '', pixEnabled: true, cardOn: false },
   email: {
     resendApiKey: '',
     fromEmail: 'contato@achadinhoshow.com.br',
@@ -166,6 +167,7 @@ export const DEFAULT_CONFIG: Config = {
     progressDays: 7,
   },
   carrier: { name: 'Transportadora RN', baseUrl: '', apiKey: '', totalDays: 45, autoShip: true, autoShipHour: 18, cnpj: '00021607000158', address: 'Rua Padre Taddei, 10 - Pari, São Paulo - SP, 03028-020', phone: '11972182122', sacEmail: 'sac@transportadorarns.shop', domain: 'transportadorarns.shop', domainOn: false, inboundKeyHash: '', inboundKeyHint: '' },
+  delivery: { options: DEFAULT_OPTIONS },
   store: {
     name: 'AchadinhoShow',
     supportEmail: 'suporte@achadinhoshow.com.br',
@@ -258,8 +260,9 @@ export const DB = {
       const r = (await kvGet<Partial<ReviewData>>('reviews')) ?? {};
       const items = (Array.isArray(r.items) ? r.items : DEFAULT_REVIEWS.items).map((x) =>
         // a avaliação inicial veio do anúncio, e as fotos dela eram imagens de divulgação
-        x.id === 'seed-1' ? { ...x, source: x.source ?? DEFAULT_REVIEWS.sourceName, photos: x.photos.filter((p) => !/^\/images\/produto\/r[123]\.webp$/.test(p)) } : x);
-      return structuredClone({ ...DEFAULT_REVIEWS, ...r, items });
+        x.id === 'seed-1' ? { ...x, source: 'Shopee', photos: x.photos.filter((p) => !/^\/images\/produto\/r[123]\.webp$/.test(p)) } : x);
+      const sourceName = (r.sourceName ?? DEFAULT_REVIEWS.sourceName).replace(/^Lopazzi na /, '');
+      return structuredClone({ ...DEFAULT_REVIEWS, ...r, sourceName, items });
     },
     set: (r: ReviewData) => kvSet('reviews', r),
   },
@@ -273,6 +276,7 @@ export const DB = {
         gateway: { ...D.gateway, ...c.gateway },
         email: { ...D.email, ...c.email, templates: { ...D.email.templates, ...(c.email?.templates ?? {}) } },
         carrier: { ...D.carrier, ...c.carrier },
+        delivery: { options: structuredClone(c.delivery?.options?.length ? c.delivery.options : D.delivery.options) },
         store: { ...D.store, ...c.store },
       };
     },
@@ -284,6 +288,7 @@ export const DB = {
           gateway: { ...curr.gateway, ...patch.gateway },
           email: { ...curr.email, ...patch.email, templates: { ...curr.email.templates, ...(patch.email?.templates ?? {}) } },
           carrier: { ...curr.carrier, ...patch.carrier },
+          delivery: { ...curr.delivery, ...patch.delivery },
           store: { ...curr.store, ...patch.store },
         };
         await kvSet('config', next);

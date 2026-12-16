@@ -32,13 +32,7 @@ async function save(body: any) {
     data.rating = Math.round(rating * 10) / 10;
     data.total = total;
     data.sold = str(body.summary.sold, 12);
-    if (body.summary.sourceName !== undefined) {
-      const name = str(body.summary.sourceName, 40);
-      const url = str(body.summary.sourceUrl, 300);
-      if (url && !/^https:\/\/[^\s"'<>]+$/.test(url)) return bad('O link do anúncio precisa começar com https://.');
-      data.sourceName = name;
-      data.sourceUrl = name ? url : '';
-    }
+    if (body.summary.sourceName !== undefined) data.sourceName = str(body.summary.sourceName, 30);
   } else if (body.upsert) {
     const u = body.upsert;
     const rating = Number(u.rating);

@@ -23,7 +23,7 @@ export default async function Termos() {
         <p>As unidades ficam separadas quando o pedido é feito. Se algo impedir o envio, avisamos e devolvemos todo o valor pago.</p>
       </Sec>
       <Sec t="Entrega">
-        <p>O envio é feito pela {carrier.name}, em até {carrier.totalDays} dias. O código de rastreio é gerado junto com o pedido. Confira o endereço antes de confirmar: um dado errado pode atrasar ou impedir a entrega.</p>
+        <p>O envio é feito pela {carrier.name}, e a data de entrega aparece no checkout, antes de você confirmar, e no rastreio. O código de rastreio é gerado junto com o pedido. Confira o endereço antes de confirmar: um dado errado pode atrasar ou impedir a entrega.</p>
       </Sec>
       <Sec t="Troca, devolução e garantia">
         <p>Você tem 7 dias depois de receber para desistir da compra e 90 dias para reclamar de defeito. Veja como pedir em <Link href="/trocas">Trocas e devoluções</Link>.</p>
