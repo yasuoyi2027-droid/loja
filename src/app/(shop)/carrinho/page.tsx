@@ -8,7 +8,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { priceOrder, brl, MAX_QTY_PER_LINE } from '@/lib/pricing';
 import { useShop } from '@/components/ShopContext';
-import { pixCheaper, priceNote, sumCoupons } from '@/data/products';
+import { findItem, pixCheaper, sumCoupons } from '@/data/products';
 
 export default function CarrinhoPage() {
   const { catalog: PRODUCT, storeName, freeShipping } = useShop();
@@ -47,7 +47,7 @@ export default function CarrinhoPage() {
   useEffect(() => setHydrated(true), []);
 
   // estoque de cada modelo (0 = esgotado ou fora de venda)
-  const stockOf = (sku: string) => PRODUCT.variants.find((v) => v.sku === sku)?.stock ?? 0;
+  const stockOf = (sku: string) => findItem(PRODUCT, sku)?.stock ?? 0;
   const selItems = items.filter((i) => isSel(i.variantSku));
   const problem = selItems.find((i) => i.qty > stockOf(i.variantSku));
   const frete = sumCoupons(PRODUCT, 'frete');
@@ -96,7 +96,9 @@ export default function CarrinhoPage() {
               <Link href="/loja" className="font-semibold text-[14px] flex items-center gap-0.5">{storeName} <I.Chevron className="w-3 h-3" /></Link>
             </div>
 
-            {items.map((i) => (
+            {items.map((i) => {
+              const it = findItem(PRODUCT, i.variantSku);
+              return (
               <div key={i.variantSku} className="flex gap-3 border-t pt-3">
                 <input type="checkbox" checked={isSel(i.variantSku)} onChange={() => toggle(i.variantSku)} className="w-5 h-5 accent-brand self-center" />
                 <div className="w-24 h-24 rounded-lg bg-[#f5f5f5] overflow-hidden shrink-0">
@@ -111,9 +113,9 @@ export default function CarrinhoPage() {
                   {i.qty > stockOf(i.variantSku) && <div className="mt-1 text-[12px] font-semibold text-brand">{stockOf(i.variantSku) > 0 ? `Só restam ${stockOf(i.variantSku)} unidades` : 'Modelo esgotado. Remova para continuar.'}</div>}
                   <div className="mt-1.5 flex flex-wrap items-center justify-between gap-y-1.5">
                     <div>
-                      <span className="text-brand font-bold text-[15px]">{brl(PRODUCT.pricePix)}</span>{' '}
-                      <span className="line-through text-[11px] text-ink-faint">{brl(PRODUCT.priceFrom)}</span>
-                      <div className="text-[10px] text-ink-faint">{priceNote(PRODUCT)}</div>
+                      <span className="text-brand font-bold text-[15px]">{brl(it?.pricePix ?? i.pricePix)}</span>{' '}
+                      {it && it.priceFrom > it.pricePix && <span className="line-through text-[11px] text-ink-faint">{brl(it.priceFrom)}</span>}
+                      <div className="text-[10px] text-ink-faint">{it?.note}</div>
                     </div>
                     {stockOf(i.variantSku) > 0 && (
                       <div className="flex items-center shrink-0 ml-auto">
@@ -125,7 +127,8 @@ export default function CarrinhoPage() {
                   </div>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
 
           {PRODUCT.coupons.length > 0 && (

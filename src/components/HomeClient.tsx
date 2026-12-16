@@ -1,7 +1,7 @@
 'use client';
 import { ShopLink as Link } from '@/components/ShopLink';
 import { useState } from 'react';
-import { modelsOf, pixCheaper, priceNote, sumCoupons } from '@/data/products';
+import { extraCards, modelsOf, pixCheaper, priceNote, sumCoupons } from '@/data/products';
 import { brl } from '@/lib/pricing';
 import { Price } from './Price';
 import { useShop } from '@/components/ShopContext';
@@ -10,12 +10,14 @@ import { TopBar } from '@/components/TopBar';
 import { BottomNav } from '@/components/BottomNav';
 import { CouponSheet } from '@/components/CouponSheet';
 import { I } from '@/components/icons';
+import { ProductCard } from '@/components/ProductCard';
 
 type HomeReview = { user: string; text: string; variation?: string };
 
 export function HomeClient({ rating, total, sold, source, review, footer }: { rating: number; total: number; sold: string; source: string; review: HomeReview | null; footer: React.ReactNode }) {
   const { catalog: PRODUCT, campaign, maxDays, freeShipping, cardOn } = useShop();
   const MODELS = modelsOf(PRODUCT);
+  const others = extraCards(PRODUCT);
   const cupom = PRODUCT.coupons.length > 0;
   const [couponOpen, setCouponOpen] = useState(false);
   const productHref = `/produto/${PRODUCT.slug}`;
@@ -146,6 +148,17 @@ export function HomeClient({ rating, total, sold, source, review, footer }: { ra
             ))}
           </div>
         </section>
+
+        {/* Outros produtos */}
+        {others.length > 0 && (
+          <section className="mt-2.5">
+            <div className="flex items-center px-3 pb-2">
+              <h2 className="font-bold text-[15px] text-ink">Mais produtos</h2>
+              <Link href="/loja" className="ml-auto text-[12px] text-ink-soft flex items-center gap-0.5">Ver todos <I.Chevron className="w-3 h-3" /></Link>
+            </div>
+            <div className="px-1.5 grid grid-cols-2 gap-1.5">{others.map((m) => <ProductCard key={m.sku} m={m} note={m.note} />)}</div>
+          </section>
+        )}
 
         {/* Avaliações */}
         {review && (

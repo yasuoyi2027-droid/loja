@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, CreditCard, ExternalLink, Images, Layers, ListChecks, MapPin, Package, Plus, QrCode, Tag, Ticket, Trash2, Truck, Type, X } from 'lucide-react';
+import { ExtraProducts, toExtra, toExtraDraft, type ExtraDraft } from '@/components/admin/ExtraProducts';
 import { PhotoInput } from '@/components/admin/PhotoInput';
 import { REGIONS, type Catalog, type Region } from '@/data/products';
 import { priceOrder } from '@/lib/pricing';
@@ -12,7 +13,7 @@ type CouponDraft = { key: string; code: string; value: string; desc: string; typ
 type Draft = {
   title: string; description: string; priceFrom: string; pricePix: string; priceOthers: string; images: string[];
   variants: VariantDraft[]; coupons: CouponDraft[]; specs: { key: string; k: string; v: string }[];
-  free: boolean; base: string; extraPerUnit: string; regions: Record<Region, string>;
+  free: boolean; base: string; extraPerUnit: string; regions: Record<Region, string>; extras: ExtraDraft[];
 };
 let n = 0;
 const uid = () => `k${++n}`;
@@ -22,6 +23,7 @@ const toDraft = (c: Catalog): Draft => ({
   variants: c.variants.map((v) => ({ ...v, key: uid(), stock: String(v.stock) })),
   coupons: c.coupons.map((x) => ({ ...x, key: uid(), value: moneyInput(x.value) })),
   specs: c.specs.map((s) => ({ ...s, key: uid() })),
+  extras: c.extras.map(toExtraDraft),
   free: c.freight.free, base: moneyInput(c.freight.base), extraPerUnit: moneyInput(c.freight.extraPerUnit),
   regions: Object.fromEntries(REGIONS.map((r) => [r.id, moneyInput(c.freight.regions[r.id])])) as Record<Region, string>,
 });
@@ -30,6 +32,7 @@ const toCatalog = (d: Draft, slug: string): Catalog => ({
   variants: d.variants.map((v) => ({ sku: v.sku.trim().toUpperCase(), name: v.name.trim(), image: v.image, stock: v.stock.trim() === '' ? NaN : Number(v.stock), active: v.active })),
   coupons: d.coupons.map((c) => ({ code: c.code, value: parseMoney(c.value), desc: c.desc, type: c.type })),
   specs: d.specs.map(({ k, v }) => ({ k, v })),
+  extras: d.extras.map(toExtra),
   freight: { free: d.free, base: parseMoney(d.base), extraPerUnit: parseMoney(d.extraPerUnit), regions: Object.fromEntries(REGIONS.map((r) => [r.id, parseMoney(d.regions[r.id])])) as Record<Region, number> },
 });
 
@@ -64,14 +67,14 @@ export default function ProdutosPage() {
 
   async function onSave() {
     const c = toCatalog(d!, saved!.slug);
-    const bad = [c.priceFrom, c.pricePix, c.priceOthers, c.freight.base, c.freight.extraPerUnit, ...Object.values(c.freight.regions), ...c.coupons.map((x) => x.value)].some((x) => !Number.isFinite(x));
+    const bad = [c.priceFrom, c.pricePix, c.priceOthers, c.freight.base, c.freight.extraPerUnit, ...Object.values(c.freight.regions), ...c.coupons.map((x) => x.value), ...c.extras.flatMap((p) => [p.price, p.priceFrom])].some((x) => !Number.isFinite(x));
     if (bad) return toast.show('Há um valor em branco ou inválido nos preços, cupons ou frete.', 'error');
     setSaving(true);
-    const j = await api('/api/admin/catalog', { catalog: c, stockSeen: Object.fromEntries(saved!.variants.map((v) => [v.sku, v.stock])) });
+    const j = await api('/api/admin/catalog', { catalog: c, stockSeen: Object.fromEntries([...saved!.variants, ...saved!.extras].map((v) => [v.sku, v.stock])) });
     setSaving(false);
     if (!j.ok) return toast.show(j.error || 'Não foi possível salvar.', 'error');
     apply(j.catalog);
-    toast.show('Produto salvo. A loja já está com os valores novos.');
+    toast.show('Produtos salvos. A loja já está com os valores novos.');
   }
 
   // simulação com os mesmos cálculos do checkout
@@ -79,16 +82,19 @@ export default function ProdutosPage() {
   const first = live.variants.find((v) => v.active);
   const sim = first ? REGIONS.map((r) => ({ r, pix: priceOrder(live, [{ sku: first.sku, qty: 1 }], 'pix', r.ufs[0]), pix2: priceOrder(live, [{ sku: first.sku, qty: 2 }], 'pix', r.ufs[0]), card: priceOrder(live, [{ sku: first.sku, qty: 1 }], 'card', r.ufs[0]) })) : [];
   const totalStock = live.variants.filter((v) => v.active).reduce((s, v) => s + (v.stock || 0), 0);
-  const low = live.variants.filter((v) => v.active && v.stock <= 5);
+  const low = [...live.variants, ...live.extras].filter((v) => v.active && !(v.stock > 5));
   const show = (x?: { total: number } | null) => (x && Number.isFinite(x.total) ? money(x.total) : '—');
 
   return (
     <div>
-      <PageHeader icon={Package} title="Produto" desc={`${totalStock} unidades à venda em ${live.variants.filter((v) => v.active).length} modelos. O estoque baixa sozinho a cada pedido.`}>
+      <PageHeader icon={Package} title="Produtos" desc={`Espelho: ${totalStock} unidades em ${live.variants.filter((v) => v.active).length} modelos. Outros produtos à venda: ${live.extras.filter((p) => p.active).length}. O estoque baixa sozinho a cada pedido.`}>
         <Btn variant="outline" icon={ExternalLink} href={`/produto/${saved.slug}`} target="_blank">Ver na loja</Btn>
       </PageHeader>
       {low.length > 0 && <div className="mb-4"><Notice tone="warn" title="Estoque acabando">{low.map((v) => `${v.name}: ${v.stock || 0}`).join(' · ')}</Notice></div>}
 
+      <ExtraProducts list={d.extras} onChange={(extras) => setD((x) => { setDirty(true); return { ...x!, extras: typeof extras === 'function' ? extras(x!.extras) : extras }; })} onError={(m) => toast.show(m, 'error')} />
+
+      <h2 className="text-[15px] font-semibold text-slate-900 mt-7 mb-3">Espelho 170x70</h2>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
         <Card title="Preços" desc="O servidor recalcula todo pedido com estes valores." icon={Tag}>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

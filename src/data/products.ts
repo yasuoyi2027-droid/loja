@@ -1,5 +1,6 @@
 // Catálogo inicial. Depois da primeira edição em /admin/produtos vale o que está salvo no banco.
 // Este arquivo não depende de servidor: os tipos e ajudantes são usados também no navegador.
+import { DEFAULT_EXTRAS } from './extras';
 
 export type Variant = { sku: string; name: string; image: string; stock: number; active: boolean };
 export type Coupon = { code: string; value: number; desc: string; type: 'produto' | 'frete' };
@@ -9,6 +10,20 @@ export type Freight = {
   extraPerUnit: number; // soma por unidade a partir da segunda
   regions: Record<Region, number>; // acréscimo por região do cliente
   free: boolean; // cupom de frete cobre o valor inteiro: o cliente paga R$ 0,00
+};
+/** Produto com página própria, fora o espelho. Um modelo só, com o mesmo preço no Pix e no cartão. */
+export type Product = {
+  slug: string;
+  sku: string;
+  name: string; // nome curto: carrinho, pedido e e-mails
+  title: string;
+  description: string;
+  price: number;
+  priceFrom: number; // preço "de"; igual ao preço = sem desconto na loja
+  images: string[]; // a primeira é a capa
+  specs: { k: string; v: string }[];
+  stock: number;
+  active: boolean;
 };
 export type Catalog = {
   slug: string;
@@ -22,6 +37,7 @@ export type Catalog = {
   variants: Variant[];
   coupons: Coupon[];
   freight: Freight;
+  extras: Product[]; // os outros produtos da loja
 };
 
 export const REGIONS: { id: Region; label: string; ufs: string[] }[] = [
@@ -82,6 +98,7 @@ Garantia de 90 dias contra defeitos de fabricação.`,
     { code: 'FRETE40', value: 40, desc: 'Cupom de frete · todo o Brasil', type: 'frete' },
   ],
   freight: { base: 125.06, extraPerUnit: 0, regions: { SE: 0, S: 0, CO: 0, NE: 0, N: 0 }, free: true },
+  extras: DEFAULT_EXTRAS,
 };
 
 /** Modelos à venda (variações ativas), para vitrines e busca. */
@@ -97,6 +114,31 @@ export const modelsOf = (c: Catalog) =>
     soldOut: v.stock <= 0,
     href: `/produto/${c.slug}?v=${v.sku}`,
   }));
+export const activeExtras = (c: Catalog) => c.extras.filter((p) => p.active);
+
+/** Um produto da loja visto como catálogo: a página, a galeria e a compra funcionam igual às do espelho. */
+export const productView = (c: Catalog, p: Product): Catalog => ({
+  ...c, slug: p.slug, title: p.title, description: p.description, specs: p.specs, images: p.images,
+  priceFrom: p.priceFrom, pricePix: p.price, priceOthers: p.price,
+  variants: [{ sku: p.sku, name: p.name, image: p.images[0], stock: p.stock, active: p.active }],
+  coupons: c.coupons.filter((x) => x.type === 'frete'), // os de produto explicam o desconto do espelho
+});
+
+/** Tudo o que se vende, pelo código: modelos do espelho e os outros produtos. Fora de venda não entra. */
+export function findItem(c: Catalog, sku: string) {
+  const v = c.variants.find((x) => x.sku === sku && x.active);
+  if (v) return { sku, name: v.name, title: c.title, image: v.image, stock: v.stock, pricePix: c.pricePix, priceOthers: c.priceOthers, priceFrom: c.priceFrom, note: priceNote(c) };
+  const p = activeExtras(c).find((x) => x.sku === sku);
+  return p ? { sku, name: p.name, title: p.title, image: p.images[0], stock: p.stock, pricePix: p.price, priceOthers: p.price, priceFrom: p.priceFrom, note: 'à vista' } : null;
+}
+
+/** Cartões da vitrine. `mirror` marca o espelho, dono das avaliações. */
+export const cardsOf = (c: Catalog) => [
+  ...modelsOf(c).map((m) => ({ ...m, note: priceNote(c), mirror: true })),
+  ...extraCards(c),
+];
+export const extraCards = (c: Catalog) =>
+  activeExtras(c).map((p) => ({ sku: p.sku, name: p.name, title: p.title, image: p.images[0], price: p.price, priceFrom: p.priceFrom, soldOut: p.stock <= 0, href: `/produto/${p.slug}`, note: 'à vista', mirror: false }));
 /** O Pix sai mais barato que o cartão? */
 export const pixCheaper = (c: Catalog) => c.pricePix < c.priceOthers;
 /** Legenda do preço, conforme o que está cadastrado: só fala em cupom se existir cupom. */

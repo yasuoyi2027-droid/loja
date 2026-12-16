@@ -29,7 +29,7 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
   const cfg = await getConfig();
   const catalog = await getCatalog();
   const delivery = activeOptions(cfg.delivery.options);
-  const shown = { ...catalog, variants: catalog.variants.filter((v) => v.active).map((v) => ({ ...v, stock: Math.min(10, v.stock) })) };
+  const shown = { ...catalog, extras: catalog.extras.filter((p) => p.active).map((p) => ({ ...p, stock: Math.min(10, p.stock) })), variants: catalog.variants.filter((v) => v.active).map((v) => ({ ...v, stock: Math.min(10, v.stock) })) };
   return (
     <ShopProvider value={{ catalog: shown, campaign: campaign(cfg), storeName: cfg.store.name, carrierName: cfg.carrier.name, maxDays: promiseDays(cfg.delivery.options), delivery, freeShipping: catalog.freight.free && delivery[0].price === 0, cardOn: cfg.gateway.cardOn, carrierUrl: carrierUrl(cfg) }}>
       <div className="mobile-shell">{children}</div>

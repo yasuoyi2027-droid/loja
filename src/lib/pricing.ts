@@ -1,13 +1,13 @@
 // Regra de preço única — usada pelo checkout (navegador) e pelo servidor.
 // O servidor SEMPRE recalcula com esta função; o total enviado pelo navegador é ignorado.
-import { regionOf, sumCoupons, type Catalog } from '@/data/products';
+import { findItem, regionOf, sumCoupons, type Catalog } from '@/data/products';
 
 export type PayMethod = 'pix' | 'card';
 export const MAX_QTY_PER_LINE = 10;
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
-export type PricedLine = { sku: string; name: string; image: string; qty: number; unit: number };
+export type PricedLine = { sku: string; title: string; name: string; image: string; qty: number; unit: number };
 
 export type PricedOrder = {
   lines: PricedLine[];
@@ -40,17 +40,18 @@ export function freightFor(c: Catalog, units: number, uf?: string) {
 export function priceOrder(c: Catalog, input: { sku: string; qty: number }[], method: PayMethod | '', uf?: string, extra = 0): PricedOrder | null {
   if (!Array.isArray(input) || input.length === 0) return null;
   const lines: PricedLine[] = [];
+  let gross = 0, othersTotal = 0, pixTotal = 0;
   for (const l of input) {
-    const v = c.variants.find((x) => x.sku === l?.sku && x.active);
+    const v = findItem(c, l?.sku);
     const qty = Number(l?.qty);
     if (!v || !Number.isInteger(qty) || qty < 1 || qty > MAX_QTY_PER_LINE) return null;
     if (lines.some((x) => x.sku === v.sku)) return null;
-    lines.push({ sku: v.sku, name: v.name, image: v.image, qty, unit: method === 'pix' ? c.pricePix : c.priceOthers });
+    lines.push({ sku: v.sku, title: v.title, name: v.name, image: v.image, qty, unit: method === 'pix' ? v.pricePix : v.priceOthers });
+    gross = r2(gross + v.priceFrom * qty);
+    othersTotal = r2(othersTotal + v.priceOthers * qty);
+    pixTotal = r2(pixTotal + v.pricePix * qty);
   }
   const units = lines.reduce((n, l) => n + l.qty, 0);
-  const gross = r2(c.priceFrom * units);
-  const othersTotal = r2(c.priceOthers * units);
-  const pixTotal = r2(c.pricePix * units);
 
   const itemsTotal = method === 'pix' ? pixTotal : othersTotal;
   const pixGap = method === 'pix' ? r2(othersTotal - pixTotal) : 0;

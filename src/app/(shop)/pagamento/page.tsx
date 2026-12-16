@@ -16,6 +16,7 @@ const STEPS = [
   'Abra o app do seu banco e entre na área Pix.',
   'Escolha "Pix Copia e Cola" e cole o código.',
   'Confira o valor e confirme o pagamento.',
+  'Em outro aparelho, aponte a câmera do app do banco para o QR Code.',
 ];
 
 /** Só o Pix do pedido em aberto. Rastreio e próximos passos ficam na página de obrigado, que abre quando o pagamento entra. */
@@ -23,7 +24,7 @@ function Pagamento() {
   const orderId = useSearchParams().get('order') || '';
   const { order, state, load, retry } = useOrder(orderId);
   const r = useRouter();
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState('');
   const [making, setMaking] = useState(false);
   const [error, setError] = useState('');
 
@@ -47,11 +48,11 @@ function Pagamento() {
     }
   }
 
-  async function copy() {
+  async function copy(text: string, what: string) {
     try {
-      await navigator.clipboard.writeText(order!.pixCode!);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      await navigator.clipboard.writeText(text);
+      setCopied(what);
+      setTimeout(() => setCopied(''), 2000);
     } catch {}
   }
 
@@ -60,43 +61,57 @@ function Pagamento() {
   if (!waiting) return <Waiting text="Abrindo seu pedido…" />;
 
   return (
-    <main className="bg-white min-h-[100svh]">
-      <section className="px-5 pt-8 pb-6 text-center">
-        <h1 className="text-[17px] font-bold text-ink flex items-center justify-center gap-2"><I.Pix className="w-5 h-5" /> Pague com Pix</h1>
-        <div className="text-brand font-extrabold text-[32px] leading-none mt-3">{brl(order.total)}</div>
+    <main className="bg-[#f5f5f5] min-h-[100svh] pb-10">
+      <section className="bg-brand text-white px-5 py-6 text-center">
+        <div className="mx-auto w-12 h-12 rounded-full bg-white/20 flex items-center justify-center"><I.Box className="w-7 h-7" /></div>
+        <h1 className="text-[19px] font-extrabold mt-2">Falta só o pagamento!</h1>
+        <p className="text-[13px] text-white/85 mt-0.5">Pague o Pix para liberarmos o envio.</p>
+      </section>
+
+      <section className="bg-white mx-3 -mt-3 rounded-xl p-4 shadow-sm relative">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 text-sm">
+          <span className="text-ink-soft">Pedido</span>
+          <button onClick={() => copy(order.id, 'id')} className="font-bold text-ink flex items-center gap-1.5">
+            {order.id} <span className="text-[11px] font-normal text-brand">{copied === 'id' ? 'copiado' : 'copiar'}</span>
+          </button>
+        </div>
+        <div className="flex items-center justify-between text-sm mt-2">
+          <span className="text-ink-soft">{order.units} {order.units === 1 ? 'item' : 'itens'} · Pix</span>
+          <span className="font-extrabold text-brand text-[17px]">{brl(order.total)}</span>
+        </div>
+      </section>
+
+      <section className="bg-white mx-3 mt-2.5 rounded-xl p-4">
         {order.pixCode ? (
           <>
-            {order.pixQr && <img src={order.pixQr} alt="QR Code do Pix" width={230} height={230} className="mx-auto mt-5 w-[230px] h-[230px]" />}
-            <div className="mt-5 text-[12px] text-ink-soft bg-gray-50 border rounded px-3 py-2.5 font-mono truncate">{order.pixCode}</div>
-            <button onClick={copy} className="mt-3 w-full bg-brand text-white font-bold py-3.5 rounded">{copied ? 'Código copiado!' : 'Copiar código Pix'}</button>
-            <div role="status" className="mt-4 flex items-center justify-center gap-2 text-[13px] text-ink"><span className="w-4 h-4 rounded-full border-2 border-gray-200 border-t-brand animate-spin" /> Aguardando pagamento</div>
-            <div className="mt-6 pt-5 border-t text-left">
-              <h2 className="font-bold text-[15px] text-ink">Como pagar</h2>
-              <ol className="mt-3 space-y-3">
-                {STEPS.map((step, i) => (
-                  <li key={step} className="flex items-start gap-3 text-[14px] text-ink leading-snug">
-                    <span className="shrink-0 w-6 h-6 rounded-full bg-brand text-white text-[12px] font-bold flex items-center justify-center">{i + 1}</span>
-                    <span className="pt-0.5">{step}</span>
-                  </li>
-                ))}
-              </ol>
-              <p className="text-[13px] text-ink-soft mt-4 leading-snug">Se estiver em outro aparelho, escaneie o QR Code com o app do banco. O código vale por 24 horas.</p>
-            </div>
+            <div className="font-bold text-sm flex items-center gap-1.5"><I.Pix className="w-4 h-4" /> Pague com Pix</div>
+            {order.pixQr && <img src={order.pixQr} alt="QR Code do Pix" width={200} height={200} className="mx-auto mt-3 w-[200px] h-[200px]" />}
+            <div className="mt-3 text-[11px] break-all bg-gray-50 border rounded p-2 font-mono max-h-24 overflow-y-auto">{order.pixCode}</div>
+            <button onClick={() => copy(order.pixCode!, 'pix')} className="mt-3 w-full bg-brand text-white font-bold py-2.5 rounded">{copied === 'pix' ? 'Código copiado!' : 'Copiar código Pix'}</button>
+            <p className="text-[11px] text-ink-faint mt-2 text-center">O código vale por 24 horas. Esta página atualiza sozinha quando o pagamento for confirmado.</p>
           </>
         ) : order.canMakePix ? (
           <>
-            <p className="text-[13px] text-ink-soft mt-4 leading-snug">Toque no botão para gerar o código.</p>
+            <div className="font-bold text-sm flex items-center gap-1.5"><I.Pix className="w-4 h-4" /> Pague com Pix</div>
+            <p className="text-[13px] text-ink-soft mt-1 leading-snug">Toque no botão para gerar o código.</p>
             {error && <div role="alert" className="text-[12px] text-brand bg-brand/10 rounded px-2.5 py-1.5 mt-2">{error}</div>}
-            <button onClick={makePix} disabled={making} className="mt-3 w-full bg-brand text-white font-bold py-3.5 rounded disabled:opacity-60">{making ? 'Gerando…' : 'Gerar código Pix'}</button>
+            <button onClick={makePix} disabled={making} className="mt-3 w-full bg-brand text-white font-bold py-2.5 rounded disabled:opacity-60">{making ? 'Gerando…' : 'Gerar código Pix'}</button>
           </>
         ) : (
           <>
-            <p className="text-[13px] text-ink-soft mt-4 leading-snug">O código Pix não pôde ser gerado agora. Nenhum valor foi cobrado. Fale com o suporte e informe o número do pedido.</p>
-            <Link href="/suporte" className="mt-3 block bg-brand text-white font-bold py-3.5 rounded">Falar com o suporte</Link>
+            <div className="font-bold text-sm">Pagamento pendente</div>
+            <p className="text-[13px] text-ink-soft mt-1 leading-snug">O código Pix não pôde ser gerado agora. Nenhum valor foi cobrado. Fale com o suporte e informe o número do pedido.</p>
+            <Link href="/suporte" className="mt-3 block text-center bg-brand text-white font-bold py-2.5 rounded">Falar com o suporte</Link>
           </>
         )}
-        <p className="text-[11px] text-ink-faint mt-6">Pedido {order.id}</p>
       </section>
+
+      {order.pixCode && (
+        <section className="bg-white mx-3 mt-2.5 rounded-xl p-4 text-[13px] text-ink-soft leading-snug">
+          <div className="font-bold text-sm text-ink mb-1">Como pagar</div>
+          <ol className="list-decimal pl-4 space-y-1">{STEPS.map((step) => <li key={step}>{step}</li>)}</ol>
+        </section>
+      )}
     </main>
   );
 }

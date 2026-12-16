@@ -251,7 +251,7 @@ const parse = (r: Row) => JSON.parse(r.doc) as Order;
 async function moveStock(items: Order['items'], sign: 1 | -1, strict: boolean) {
   const c = await DB.catalog.get();
   for (const i of items) {
-    const v = c.variants.find((x) => x.sku === i.sku);
+    const v = c.variants.find((x) => x.sku === i.sku) ?? c.extras.find((x) => x.sku === i.sku);
     if (!v) continue;
     if (strict && sign < 0 && v.stock < i.qty) throw new StockError(v.name, v.stock);
     v.stock = Math.max(0, v.stock + sign * i.qty);
@@ -302,12 +302,12 @@ export const DB = {
     save: (next: Catalog, stockSeen: Record<string, number>) =>
       tx(async () => {
         const cur = await DB.catalog.get();
-        const variants = next.variants.map((v) => {
-          const now = cur.variants.find((x) => x.sku === v.sku);
+        const merge = <T extends { sku: string; stock: number }>(list: T[], before: T[]) => list.map((v) => {
+          const now = before.find((x) => x.sku === v.sku);
           const seen = stockSeen[v.sku];
           return now && typeof seen === 'number' ? { ...v, stock: Math.max(0, now.stock + (v.stock - seen)) } : v;
         });
-        const saved = { ...next, variants };
+        const saved = { ...next, variants: merge(next.variants, cur.variants), extras: merge(next.extras, cur.extras) };
         await kvSet('catalog', saved);
         return saved;
       }),

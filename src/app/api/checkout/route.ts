@@ -101,7 +101,7 @@ export async function POST(req: Request) {
       trackingCode: await makeTrackingCode(), // o cliente já acompanha pelo site da transportadora desde o pedido
       customer,
       address,
-      items: priced.lines.map((l) => ({ sku: l.sku, title: catalog.title, variant: l.name, qty: l.qty, price: l.unit })),
+      items: priced.lines.map((l) => ({ sku: l.sku, title: l.title, variant: l.name, qty: l.qty, price: l.unit })),
       subtotal: priced.itemsTotal,
       freight: priced.freight,
       delivery: promise(ship),

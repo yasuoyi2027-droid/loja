@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { auditHere, isAdmin } from '@/lib/auth';
 import { DB } from '@/lib/db';
-import { REGIONS, sumCoupons, type Catalog, type Region } from '@/data/products';
+import { REGIONS, sumCoupons, type Catalog, type Product, type Region } from '@/data/products';
 
 export const dynamic = 'force-dynamic';
 const bad = (error: string, status = 400) => NextResponse.json({ ok: false, error }, { status });
@@ -18,6 +18,36 @@ const image = (v: unknown) => {
   if (!/^(\/(images|midia)\/[\w./-]+|https:\/\/[^\s"'<>]+)$/.test(s) || s.includes('..')) throw new Invalid('Foto inválida. Envie a imagem pelo botão.');
   return s;
 };
+
+const specsOf = (list: unknown) => (Array.isArray(list) ? list : []).slice(0, 40).map((s: any) => ({ k: line(s.k, 60), v: line(s.v, 160) })).filter((s) => s.k && s.v);
+const longText = (v: unknown) => String(v ?? '').replace(/\r\n/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').trim().slice(0, 5000);
+const slugOf = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60).replace(/-+$/, '');
+
+/** Os outros produtos. `seen` já traz os códigos dos modelos do espelho: nenhum código se repete na loja. */
+function cleanExtras(list: unknown, cur: Catalog, seen: Set<string>): Product[] {
+  const slugs = new Set([cur.slug]);
+  return (Array.isArray(list) ? list : []).slice(0, 100).map((p: any) => {
+    const name = line(p.name, 60), title = line(p.title, 200), sku = line(p.sku, 24).toUpperCase();
+    if (!name) throw new Invalid('Informe o nome curto de cada produto.');
+    if (title.length < 5) throw new Invalid(`Informe o título de “${name}”.`);
+    if (!/^[A-Z0-9][A-Z0-9-]{1,23}$/.test(sku)) throw new Invalid(`Código do produto “${name}” inválido: use letras, números e hífen.`);
+    if (seen.has(sku)) throw new Invalid(`O código ${sku} está repetido.`);
+    seen.add(sku);
+    const price = money(p.price, `Preço de “${name}”`, 0.01);
+    const priceFrom = money(p.priceFrom, `Preço “de” de “${name}”`, 0.01);
+    if (priceFrom < price) throw new Invalid(`O preço “de” de “${name}” precisa ser igual ou maior que o preço.`);
+    const stock = Number(p.stock);
+    if (!Number.isInteger(stock) || stock < 0 || stock > 1_000_000) throw new Invalid(`Estoque de “${name}” inválido.`);
+    const images = (Array.isArray(p.images) ? p.images : []).slice(0, 12).map(image);
+    if (!images.length) throw new Invalid(`Deixe pelo menos uma foto em “${name}”.`);
+    // o endereço da página não muda depois de criado, para não quebrar links já divulgados
+    const base = cur.extras.find((x) => x.sku === sku)?.slug || slugOf(name) || sku.toLowerCase();
+    let slug = base;
+    for (let i = 2; slugs.has(slug); i++) slug = `${base}-${i}`;
+    slugs.add(slug);
+    return { slug, sku, name, title, description: longText(p.description), price, priceFrom, images, specs: specsOf(p.specs), stock, active: p.active !== false };
+  });
+}
 
 function clean(b: any, cur: Catalog): Catalog {
   const title = line(b.title, 200);
@@ -49,12 +79,13 @@ function clean(b: any, cur: Catalog): Catalog {
     if (!/^[A-Z0-9]{2,20}$/.test(code)) throw new Invalid('Código de cupom inválido: use só letras e números.');
     return { code, value: money(c.value, `Cupom ${code}`, 0.01), desc: line(c.desc, 80), type: c.type === 'frete' ? 'frete' as const : 'produto' as const };
   });
-  const specs = (Array.isArray(b.specs) ? b.specs : []).slice(0, 40).map((s: any) => ({ k: line(s.k, 60), v: line(s.v, 160) })).filter((s: { k: string; v: string }) => s.k && s.v);
+  const specs = specsOf(b.specs);
   const regions = Object.fromEntries(REGIONS.map((r) => [r.id, money(b.freight?.regions?.[r.id] ?? 0, `Acréscimo ${r.label}`)])) as Record<Region, number>;
 
   const next: Catalog = {
     slug: cur.slug, title, priceFrom, pricePix, priceOthers, images, variants, coupons, specs,
-    description: String(b.description ?? '').replace(/\r\n/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').trim().slice(0, 5000),
+    description: longText(b.description),
+    extras: cleanExtras(b.extras ?? cur.extras, cur, seen), // painel aberto antes desta versão não envia a lista
     freight: { base: money(b.freight?.base, 'Frete'), extraPerUnit: money(b.freight?.extraPerUnit ?? 0, 'Acréscimo por unidade'), regions, free: b.freight?.free === undefined ? cur.freight.free : b.freight.free === true },
   };
   const gap = Math.round((priceOthers - pricePix) * 100) / 100;

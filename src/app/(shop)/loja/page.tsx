@@ -1,5 +1,5 @@
 import { TopBar } from '@/components/TopBar';
-import { modelsOf, pixCheaper, priceNote } from '@/data/products';
+import { cardsOf, pixCheaper } from '@/data/products';
 import { ShopFooter } from '@/components/ShopFooter';
 import { campaign } from '@/lib/site';
 import { ProductCard } from '@/components/ProductCard';
@@ -14,7 +14,7 @@ export const metadata = { title: 'Loja' };
 
 export default async function LojaPage({ searchParams }: { searchParams: Promise<{ q?: string | string[] }> }) {
   const PRODUCT = await getCatalog();
-  const MODELS = modelsOf(PRODUCT);
+  const MODELS = cardsOf(PRODUCT);
   const camp = campaign(await getConfig());
   const q = String((await searchParams).q ?? '').trim().slice(0, 80);
   const norm = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -37,13 +37,13 @@ export default async function LojaPage({ searchParams }: { searchParams: Promise
           </div>
           <div className="grid grid-cols-3 text-center mt-4 text-[13px]">
             <div><div className="font-bold">{showRating ? fmtRating(reviews.rating) : '—'}</div><div className="text-[11px] text-white/70">{showRating ? `${fmtCount(reviews.total)} avaliações` : 'Avaliações'}{showRating && reviews.sourceName && ` na ${reviews.sourceName}`}</div></div>
-            <div className="border-x border-white/20"><div className="font-bold">{MODELS.length}</div><div className="text-[11px] text-white/70">Modelos</div></div>
+            <div className="border-x border-white/20"><div className="font-bold">{MODELS.length}</div><div className="text-[11px] text-white/70">Produtos</div></div>
             <div><div className="font-bold">{brl(PRODUCT.pricePix)}</div><div className="text-[11px] text-white/70">{pixCheaper(PRODUCT) ? 'no Pix' : 'à vista'}</div></div>
           </div>
         </section>
 
         <div className="px-3 py-3 text-[14px] font-bold text-ink flex items-center">
-          {q ? <>Resultados para “{q}” <span className="font-normal text-ink-faint ml-1">({all.length})</span></> : 'Todos os modelos'}
+          {q ? <>Resultados para “{q}” <span className="font-normal text-ink-faint ml-1">({all.length})</span></> : 'Todos os produtos'}
           {q && <Link href="/loja" className="ml-auto text-[12px] font-normal text-brand">Limpar busca</Link>}
         </div>
         {q && all.length === 0 && (
@@ -53,7 +53,7 @@ export default async function LojaPage({ searchParams }: { searchParams: Promise
           </div>
         )}
         <section className="px-1.5 grid grid-cols-2 gap-1.5">
-          {all.map((m) => <ProductCard key={m.sku} m={m} note={priceNote(PRODUCT)} rating={showRating ? reviews.rating : undefined} source={reviews.sourceName} />)}
+          {all.map((m) => <ProductCard key={m.sku} m={m} note={m.note} rating={showRating && m.mirror ? reviews.rating : undefined} source={reviews.sourceName} />)}
         </section>
         <ShopFooter />
       </main>

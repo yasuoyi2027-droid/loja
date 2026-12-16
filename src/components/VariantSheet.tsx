@@ -60,8 +60,8 @@ export function VariantSheet() {
           <div className="relative w-28 h-28 rounded-lg overflow-hidden bg-[#f5f5f5] shrink-0">
             <img src={variant.image} alt={variant.name} className="w-full h-full object-cover" />
           </div>
-          <div className="flex-1 pt-1">
-            <Price value={PRODUCT.pricePix} size={24} note={priceNote(PRODUCT)} />
+          <div className="flex-1 min-w-0 pt-1">
+            <Price value={PRODUCT.pricePix} size={PRODUCT.pricePix >= 1000 ? 20 : 24} note={priceNote(PRODUCT)} />
             {cardOn && pixCheaper(PRODUCT) && (
               <div className="text-[11px] text-ink-faint mt-1 leading-tight">ou {brl(PRODUCT.priceOthers)} em outros métodos de pagamento</div>
             )}
@@ -70,12 +70,13 @@ export function VariantSheet() {
             </div>
             {soldOut ? <div className="text-[12px] font-semibold text-brand mt-1">Esgotado</div> : max <= 5 && <div className="text-[12px] text-brand mt-1">{max === 1 ? 'Última unidade' : `Últimas ${max} unidades`}</div>}
           </div>
-          <button aria-label="Fechar" onClick={close} className="text-ink-soft">
+          <button aria-label="Fechar" onClick={close} className="text-ink-soft shrink-0">
             <I.Close className="w-6 h-6" />
           </button>
         </div>
 
         {/* Variants */}
+        {PRODUCT.variants.length > 1 && (
         <div className="px-3 pt-3 pb-3">
           <div className="text-[14px] text-ink mb-2.5">MODELO / COR</div>
           <div className="flex flex-wrap gap-2.5">
@@ -96,6 +97,7 @@ export function VariantSheet() {
             })}
           </div>
         </div>
+        )}
 
         {/* Quantity */}
         <div className="px-3 py-3 border-t flex items-center justify-between">

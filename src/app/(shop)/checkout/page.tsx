@@ -8,7 +8,7 @@ import { adInfo, track, onOrderPlaced } from '@/lib/pixel';
 import { countVisit, visitorId } from '@/lib/visit-client';
 import { priceOrder, brl, type PayMethod } from '@/lib/pricing';
 import { useShop } from '@/components/ShopContext';
-import { pixCheaper, priceNote, sumCoupons } from '@/data/products';
+import { findItem, pixCheaper, priceNote, sumCoupons } from '@/data/products';
 import { I } from '@/components/icons';
 import { Waiting } from '@/components/OrderProblem';
 import { CouponSheet } from '@/components/CouponSheet';
@@ -227,7 +227,9 @@ export default function CheckoutPage() {
             <span className="bg-brand text-white text-[10px] px-1.5 py-0.5 rounded">Oficial</span>
             <Link href="/loja" className="font-bold text-sm">{storeName}</Link>
           </div>
-          {items.map((i) => (
+          {items.map((i) => {
+            const it = findItem(PRODUCT, i.variantSku) ?? { ...i, note: '' };
+            return (
             <div key={i.variantSku} className="mt-3 flex gap-3">
               <div className="w-20 h-20 rounded bg-[#f5f5f5] overflow-hidden shrink-0">
                 <img src={i.image} alt="" onError={(e) => { if (!e.currentTarget.src.endsWith(FALLBACK_IMG)) e.currentTarget.src = FALLBACK_IMG; }} className="w-full h-full object-cover" />
@@ -237,19 +239,20 @@ export default function CheckoutPage() {
                 <div className="text-xs text-ink-faint">{i.variantName}</div>
                 {method === 'card' ? (
                   <>
-                    <div className="text-brand font-bold mt-1">{brl(PRODUCT.priceOthers)} <span className="text-[11px] text-ink-faint font-normal">no cartão</span></div>
-                    {pixCheaper(PRODUCT) && <div className="text-[11px] text-ink-faint">ou {brl(PRODUCT.pricePix)} {priceNote(PRODUCT)}</div>}
+                    <div className="text-brand font-bold mt-1">{brl(it.priceOthers)} <span className="text-[11px] text-ink-faint font-normal">no cartão</span></div>
+                    {it.pricePix < it.priceOthers && <div className="text-[11px] text-ink-faint">ou {brl(it.pricePix)} {it.note}</div>}
                   </>
                 ) : (
                   <>
-                    <div className="text-brand font-bold mt-1">{brl(PRODUCT.pricePix)} <span className="text-[11px] text-ink-faint font-normal">{priceNote(PRODUCT)}</span></div>
-                    {cardOn && pixCheaper(PRODUCT) && <div className="text-[11px] text-ink-faint">ou {brl(PRODUCT.priceOthers)} em outros métodos de pagamento</div>}
+                    <div className="text-brand font-bold mt-1">{brl(it.pricePix)} <span className="text-[11px] text-ink-faint font-normal">{it.note}</span></div>
+                    {cardOn && it.pricePix < it.priceOthers && <div className="text-[11px] text-ink-faint">ou {brl(it.priceOthers)} em outros métodos de pagamento</div>}
                   </>
                 )}
               </div>
               <div className="text-sm text-ink-faint self-start">x{i.qty}</div>
             </div>
-          ))}
+            );
+          })}
           <label className="border-t mt-3 pt-3 flex items-center gap-3 text-sm">
             <span className="shrink-0">Mensagem para o vendedor:</span>
             <input

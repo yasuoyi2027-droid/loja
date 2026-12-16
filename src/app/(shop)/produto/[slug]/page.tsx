@@ -1,7 +1,7 @@
 import { ShopLink as Link } from '@/components/ShopLink';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { activeVariants, modelsOf, pixCheaper, priceNote } from '@/data/products';
+import { activeExtras, activeVariants, cardsOf, pixCheaper, priceNote, productView } from '@/data/products';
 import { freightFor } from '@/lib/pricing';
 import { ShopFooter } from '@/components/ShopFooter';
 import { getConfig, getCatalog, getReviews } from '@/lib/page-data';
@@ -12,6 +12,7 @@ import { VariantSheet } from '@/components/VariantSheet';
 import { FlashStrip } from '@/components/FlashStrip';
 import { campaign } from '@/lib/site';
 import { activeOptions, deliveryText, untilOf } from '@/lib/delivery';
+import { ProductScope } from '@/components/ShopContext';
 import { Price } from '@/components/Price';
 import { ProductCard } from '@/components/ProductCard';
 import { ReviewItem } from '@/components/ReviewItem';
@@ -25,23 +26,32 @@ export const dynamic = 'force-dynamic';
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ v?: string }> };
 
+/** O espelho ou um dos outros produtos, pelo endereço da página. */
+async function findPage(slug: string) {
+  const c = await getCatalog();
+  if (slug === c.slug) return { c, p: c, mirror: true };
+  const extra = activeExtras(c).find((x) => x.slug === slug);
+  return extra ? { c, p: productView(c, extra), mirror: false } : null;
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const p = await getCatalog();
-  if ((await params).slug !== p.slug) return {};
+  const found = await findPage((await params).slug);
+  if (!found) return {};
+  const { p, mirror } = found;
   const title = p.title.length > 70 ? p.title.slice(0, 67).trimEnd() + '…' : p.title;
   const description = `${brl(p.pricePix)} ${pixCheaper(p) ? `${priceNote(p)}${(await getConfig()).gateway.cardOn ? ` ou ${brl(p.priceOthers)} no cartão` : ''}` : 'à vista'}. Entrega em todo o Brasil com rastreio.`;
   return {
     title, description,
-    openGraph: { type: 'website', locale: 'pt_BR', title, description, url: `/produto/${p.slug}`, images: [{ url: '/og.jpg', width: 1200, height: 630 }] },
+    openGraph: { type: 'website', locale: 'pt_BR', title, description, url: `/produto/${p.slug}`, images: mirror ? [{ url: '/og.jpg', width: 1200, height: 630 }] : [{ url: p.images[0] }] },
   };
 }
 
 export default async function ProductPage({ params, searchParams }: Props) {
-  const p = await getCatalog();
-  if ((await params).slug !== p.slug) notFound();
+  const found = await findPage((await params).slug);
+  if (!found) notFound();
+  const { c, p, mirror } = found;
   const { v: wanted } = await searchParams;
   const variants = activeVariants(p);
-  const MODELS = modelsOf(p);
   const f = freightFor(p, 1);
   // o frete muda por estado ou quantidade? então o valor exibido é o menor
   const varies = p.freight.extraPerUnit > 0 || Object.values(p.freight.regions).some((x) => x > 0);
@@ -50,7 +60,10 @@ export default async function ProductPage({ params, searchParams }: Props) {
   const ship = activeOptions(cfg.delivery.options)[0];
   const fFull = f.full + minExtra + ship.price;
   const fFinal = Math.max(0, fFull - Math.min(fFull, p.freight.free ? f.full + minExtra : f.coupon));
-  const reviews = await getReviews();
+  const all = await getReviews();
+  const reviews = mirror ? all : { ...all, total: 0, sold: '', items: [] }; // nota, vendidos e avaliações são do espelho
+  // os outros produtos primeiro, depois os modelos do espelho
+  const more = cardsOf(c).filter((m) => m.sku !== (variants.find((v) => v.sku === wanted) ?? variants[0])?.sku).sort((a, b) => Number(a.mirror) - Number(b.mirror));
   const chosen = variants.find((v) => v.sku === wanted);
   const off = Math.round((1 - p.pricePix / p.priceFrom) * 100);
   const reviewsHref = `/produto/${p.slug}/avaliacoes`;
@@ -58,7 +71,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
   const showRating = reviews.total > 0;
   const from = reviews.sourceName && ` na ${reviews.sourceName}`; // de onde vêm os números
   const cardOn = cfg.gateway.cardOn;
-  const camp = campaign(cfg);
+  const camp = off > 0 ? campaign(cfg) : ''; // sem desconto não há oferta para anunciar
   // quem pede hoje recebe um dia antes de quem pede amanhã; com data fixa no painel isso não vale e a faixa fica sem cronômetro
   const now = new Date().getTime(), until = untilOf(ship, now);
   const arrives = until !== untilOf(ship, now + 86_400_000) ? `${until.slice(8, 10)}/${until.slice(5, 7)}` : undefined;
@@ -67,7 +80,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
   const gap = <div className="h-3 bg-[#f5f5f5]" />;
 
   return (
-    <>
+    <ProductScope catalog={mirror ? null : { slug: p.slug, title: p.title, description: p.description, specs: p.specs, images: p.images, priceFrom: p.priceFrom, pricePix: p.pricePix, priceOthers: p.priceOthers, coupons: p.coupons, variants: variants.map((v) => ({ ...v, stock: Math.min(10, v.stock) })) }}>
       <TopBar overlay />
       <main className="safe-bottom bg-white">
         <ViewContentTrack />
@@ -139,7 +152,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
           <div className="w-12 h-12 rounded-full bg-brand text-white flex items-center justify-center text-[20px] font-bold shrink-0">{cfg.store.name.slice(0, 1)}</div>
           <div className="flex-1 min-w-0">
             <div className="text-[15px] font-medium text-ink truncate">{cfg.store.name}</div>
-            <div className="text-[12px] text-[#757575] mt-0.5">Loja oficial · {variants.length} modelos</div>
+            <div className="text-[12px] text-[#757575] mt-0.5">Loja oficial · {cardsOf(c).length} produtos</div>
           </div>
           <Link href="/loja" className="border border-brand text-brand text-[13px] px-4 py-1.5 rounded-[2px] shrink-0">Ver loja</Link>
         </section>
@@ -152,13 +165,13 @@ export default async function ProductPage({ params, searchParams }: Props) {
         <section className="bg-[#f5f5f5] pb-2">
           <h2 className="h-12 flex items-center justify-center gap-3 text-[14px] font-medium text-ink"><span className="w-12 h-px bg-[#9e9e9e]" />Você Também Pode Gostar<span className="w-12 h-px bg-[#9e9e9e]" /></h2>
           <div className="px-1.5 grid grid-cols-2 gap-1.5">
-            {MODELS.filter((m) => m.sku !== (chosen ?? variants[0])?.sku).map((m) => <ProductCard key={m.sku} m={m} note={priceNote(p)} rating={showRating ? reviews.rating : undefined} source={reviews.sourceName} />)}
+            {more.map((m) => <ProductCard key={m.sku} m={m} note={m.note} rating={m.mirror && all.total > 0 ? all.rating : undefined} source={all.sourceName} />)}
           </div>
           <ShopFooter />
         </section>
       </main>
       <BottomBar />
       <VariantSheet />
-    </>
+    </ProductScope>
   );
 }

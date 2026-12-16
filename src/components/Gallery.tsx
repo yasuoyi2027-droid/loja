@@ -39,8 +39,9 @@ export function Gallery({ images, alt, preset }: { images: string[]; alt: string
             </div>
           ))}
         </div>
-        <div className="absolute bottom-3 right-3 bg-black/40 text-white text-[12px] leading-none px-2.5 py-1.5 rounded-full">{idx + 1}/{all.length}</div>
+        {all.length > 1 && <div className="absolute bottom-3 right-3 bg-black/40 text-white text-[12px] leading-none px-2.5 py-1.5 rounded-full">{idx + 1}/{all.length}</div>}
       </div>
+      {variants.length > 1 && (
       <div className="px-3 pt-2.5">
         <div className="text-[12px] text-[#757575]">{variants.length} Variações Disponíveis</div>
         <div className="mt-2 -mx-3 px-3 flex gap-2 overflow-x-auto no-scrollbar">
@@ -56,6 +57,7 @@ export function Gallery({ images, alt, preset }: { images: string[]; alt: string
           })}
         </div>
       </div>
+      )}
     </>
   );
 }
