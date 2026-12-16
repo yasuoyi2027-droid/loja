@@ -48,10 +48,10 @@ export default function LojaAdmin() {
         <div className="space-y-4">
           <Card title="Promoção" desc="Aparece na faixa acima do preço do produto e nos selos da loja." icon={Tag}>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Field icon={Tag} label="Nome" value={s.promoName} onChange={(v) => patch('store', { promoName: v })} placeholder="Ex.: Black Friday prorrogada" maxLength={30} />
+              <Field icon={Tag} label="Nome" value={s.promoName} onChange={(v) => patch('store', { promoName: v })} placeholder="Ex.: Ofertas Relâmpago" maxLength={30} />
               <Field icon={CalendarX} label="Último dia" type="date" value={s.campaignEnds} onChange={(v) => patch('store', { campaignEnds: v })} />
             </div>
-            <p className="text-[12.5px] text-slate-500 mt-3 leading-snug">Com o último dia preenchido, a faixa mostra “até dia/mês” e some sozinha depois dele. Nome em branco esconde a faixa.</p>
+            <p className="text-[12.5px] text-slate-500 mt-3 leading-snug">Sem data, o cronômetro vai até 23:59 e recomeça todo dia, com a data de entrega de quem pede hoje. Com o último dia preenchido, ele mostra “Termina em” até esse dia e depois a faixa some. Nome em branco esconde a faixa.</p>
           </Card>
           <Card title="Pedidos não pagos" desc="Libera o estoque de quem não concluiu o pagamento." icon={Clock}>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

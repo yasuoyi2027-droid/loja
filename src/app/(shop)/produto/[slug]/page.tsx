@@ -9,9 +9,9 @@ import { brl, fmtCount, fmtRating } from '@/lib/format';
 import { TopBar } from '@/components/TopBar';
 import { BottomBar } from '@/components/BottomBar';
 import { VariantSheet } from '@/components/VariantSheet';
-import { CampaignStrip } from '@/components/CampaignStrip';
+import { FlashStrip } from '@/components/FlashStrip';
 import { campaign } from '@/lib/site';
-import { activeOptions, deliveryText } from '@/lib/delivery';
+import { activeOptions, deliveryText, untilOf } from '@/lib/delivery';
 import { Price } from '@/components/Price';
 import { ProductCard } from '@/components/ProductCard';
 import { ReviewItem } from '@/components/ReviewItem';
@@ -54,10 +54,14 @@ export default async function ProductPage({ params, searchParams }: Props) {
   const chosen = variants.find((v) => v.sku === wanted);
   const off = Math.round((1 - p.pricePix / p.priceFrom) * 100);
   const reviewsHref = `/produto/${p.slug}/avaliacoes`;
+  const topReviews = [...reviews.items].sort((a, b) => Number(b.photos.length > 0) - Number(a.photos.length > 0)).slice(0, 5); // com foto primeiro
   const showRating = reviews.total > 0;
   const from = reviews.sourceName && ` na ${reviews.sourceName}`; // de onde vêm os números
   const cardOn = cfg.gateway.cardOn;
   const camp = campaign(cfg);
+  // quem pede hoje recebe um dia antes de quem pede amanhã; com data fixa no painel isso não vale e a faixa fica sem cronômetro
+  const now = new Date().getTime(), until = untilOf(ship, now);
+  const arrives = until !== untilOf(ship, now + 86_400_000) ? `${until.slice(8, 10)}/${until.slice(5, 7)}` : undefined;
 
   const chevron = <I.Chevron className="w-3.5 h-3.5 text-[#bdbdbd] shrink-0" />;
   const gap = <div className="h-3 bg-[#f5f5f5]" />;
@@ -68,23 +72,26 @@ export default async function ProductPage({ params, searchParams }: Props) {
       <main className="safe-bottom bg-white">
         <ViewContentTrack />
 
-        <Gallery key={chosen?.sku ?? ''} images={p.images} alt={p.title} preset={chosen?.sku}>
-          {camp && <CampaignStrip name={camp} off={off} freeShipping={fFinal === 0} ends={cfg.store.campaignEnds} />}
-        </Gallery>
+        <Gallery key={chosen?.sku ?? ''} images={p.images} alt={p.title} preset={chosen?.sku} />
 
-        {/* Preço e título */}
-        <section className="px-3 pt-4 pb-5">
-          <div className="flex flex-wrap items-end justify-between gap-x-2 gap-y-1.5">
-            <Price value={p.pricePix} size={25} note={priceNote(p)} />
-            <div className="flex items-center gap-2 text-[13px] text-ink whitespace-nowrap">
-              {reviews.sold && <span>{reviews.sold} vendidos{from}</span>}
-              <Favorite />
+        {/* Promoção e preço */}
+        <div className="pt-3">
+          {camp && <FlashStrip name={camp} ends={cfg.store.campaignEnds} arrives={arrives} />}
+          <div className={`px-3 py-3 ${camp ? 'bg-[linear-gradient(90deg,#fafafa,#f9e9e5)]' : ''}`}>
+            <div className="flex flex-wrap items-end justify-between gap-x-2 gap-y-1.5">
+              <Price value={p.pricePix} size={30} note={cardOn ? priceNote(p) : 'no Pix'} className="text-[#d0202a]" />
+              <div className="flex items-center gap-2 text-[13px] text-ink whitespace-nowrap">
+                {reviews.sold && <span>{reviews.sold} vendidos{from}</span>}
+                <Favorite />
+              </div>
+            </div>
+            <div className="mt-2 flex items-center gap-1.5 text-[13px] text-ink-soft flex-wrap">
+              {off > 0 && <><s className="text-ink-faint">{brl(p.priceFrom)}</s><span className="bg-[#feeeea] text-[#d0202a] text-[12px] leading-none px-1 py-[3px] rounded-[2px]">-{off}%</span></>}
+              {cardOn && <span>{pixCheaper(p) ? `Ou ${brl(p.priceOthers)} com outros métodos de pagamento` : 'no Pix ou no cartão'}</span>}
             </div>
           </div>
-          <div className="mt-2 flex items-center gap-1.5 text-[13px] text-ink flex-wrap">
-            {off > 0 && <><s className="text-ink-faint">{brl(p.priceFrom)}</s><span className="bg-[#feeeea] text-brand text-[12px] leading-none px-1 py-[3px] rounded-[2px]">-{off}%</span></>}
-            {!cardOn ? <span>no Pix</span> : <span>{pixCheaper(p) ? `Ou ${brl(p.priceOthers)} no cartão` : 'no Pix ou no cartão'}</span>}
-          </div>
+        </div>
+        <section className="px-3 pb-5">
           <h1 className="mt-3.5 text-[15px] leading-[20px] text-ink"><span className="inline-block bg-[#d0202a] text-white text-[11px] leading-none font-medium px-1.5 py-[4px] rounded-[3px] mr-1.5 align-[1px]">Oficial</span>{p.title}</h1>
         </section>
 
@@ -120,7 +127,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
                 {chevron}
               </Link>
               <div className="border-t border-line divide-y divide-line">
-                {reviews.items.slice(0, 4).map((r) => <ReviewItem key={r.id} r={r} />)}
+                {topReviews.map((r) => <ReviewItem key={r.id} r={r} />)}
               </div>
             </section>
           </>

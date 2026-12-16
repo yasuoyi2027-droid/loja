@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { modelsOf, pixCheaper, priceNote, sumCoupons } from '@/data/products';
 import { brl } from '@/lib/pricing';
 import { Price } from './Price';
-import { splitCampaign } from './CampaignStrip';
 import { useShop } from '@/components/ShopContext';
 import { fmtCount, fmtRating } from '@/lib/format';
 import { TopBar } from '@/components/TopBar';
@@ -36,8 +35,6 @@ export function HomeClient({ rating, total, sold, source, review, footer }: { ra
     { label: 'Pix', Icon: I.Pix, tint: 'bg-teal-50', href: productHref },
   ];
 
-  const [campTitle, campExtra] = splitCampaign(campaign);
-
   return (
     <>
       <TopBar showBack={false} tone="brand" />
@@ -48,7 +45,7 @@ export function HomeClient({ rating, total, sold, source, review, footer }: { ra
             <img src={PRODUCT.images[0]} alt="" className="absolute inset-y-0 right-0 h-full w-[62%] object-cover" />
             <div className="absolute inset-0 bg-[linear-gradient(90deg,#111_39%,rgba(17,17,17,.72)_55%,rgba(17,17,17,0)_85%)]" />
             <div className="relative h-full flex flex-col justify-center pl-4 pr-[42%] text-white">
-              <div className="text-[12px] leading-none"><b className="uppercase font-extrabold">{campTitle || 'Oferta da loja'}</b>{campExtra && <span className="text-white/70"> {campExtra}</span>}</div>
+              <div className="text-[12px] leading-none"><b className="uppercase font-extrabold">{campaign || 'Oferta da loja'}</b></div>
               <div className="font-extrabold text-[19px] leading-tight mt-2">Espelho de corpo inteiro 170x70</div>
               <div className="text-[12px] text-white/75 mt-1">moldura em alumínio · suporte de chão</div>
               <div className="mt-2 flex items-baseline gap-1.5">
@@ -96,7 +93,7 @@ export function HomeClient({ rating, total, sold, source, review, footer }: { ra
         {/* Oferta */}
         <section className="mx-3 mt-2.5 bg-white rounded-xl overflow-hidden">
           <div className="flex items-center gap-1.5 px-3 pt-3">
-            <h2 className="font-bold text-[15px] text-ink">{campTitle || 'Oferta em destaque'}{campExtra && <span className="font-normal text-ink-soft"> {campExtra}</span>}</h2>
+            <h2 className="font-bold text-[15px] text-ink">{campaign || 'Oferta em destaque'}</h2>
             <Link href={productHref} className="ml-auto text-[12px] text-ink-soft flex items-center gap-0.5">Ver detalhes <I.Chevron className="w-3 h-3" /></Link>
           </div>
           <Link href={productHref} className="flex gap-3 p-3">

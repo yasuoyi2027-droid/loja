@@ -143,7 +143,7 @@ export default function AvaliacoesAdmin() {
                       <span className="text-[#f5c518] tracking-tighter">{'★'.repeat(r.rating)}<span className="text-gray-300">{'★'.repeat(5 - r.rating)}</span></span>
                       <span className="text-[12px] text-slate-500">{brDate(r.date)}{r.variation ? ` · ${r.variation}` : ''}</span>
                     </div>
-                    <p className="text-[13.5px] text-slate-600 mt-1 leading-snug">{r.text}</p>
+                    <p className="text-[13.5px] text-slate-600 mt-1 leading-snug whitespace-pre-line">{r.text}</p>
                     {r.photos.length > 0 && (
                       <div className="flex gap-1.5 mt-2">
                         {r.photos.map((src, i) => (

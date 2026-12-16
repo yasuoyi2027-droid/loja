@@ -1,6 +1,8 @@
 'use client';
 import { useState } from 'react';
 import { fmtDate } from '@/lib/format';
+import { PhotoZoom } from './ReviewPhotos';
+import { ReviewText } from './ReviewText';
 
 type Review = { id: string; user: string; rating: number; variation?: string; date: string; text: string; photos: string[]; source?: string };
 type Filter = 'all' | 'photo' | 1 | 2 | 3 | 4 | 5;
@@ -49,12 +51,12 @@ export function ReviewList({ items }: { items: Review[] }) {
           <div key={r.id} className="px-3 py-4 border-b">
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-full bg-brand-light text-brand text-[13px] font-bold flex items-center justify-center uppercase">{r.user.slice(0, 1)}</div>
-              <span className="text-[13px] text-ink">{r.user}</span>
+              <span className="text-[13px] text-ink min-w-0 truncate">{r.user}</span>
               <span className="ml-auto text-[11px] text-ink-faint">{fmtDate(r.date)}</span>
             </div>
             <div className="mt-1"><Stars n={r.rating} /></div>
             {r.variation && <div className="text-[11px] text-ink-faint">Modelo: {r.variation}{r.source && ` · compra na ${r.source}`}</div>}
-            <p className="text-[14px] text-ink mt-2 leading-snug">{r.text}</p>
+            <p className="text-[14px] text-ink mt-2 leading-snug"><ReviewText text={r.text} /></p>
             {r.photos.length > 0 && (
               <div className="mt-3 flex gap-2 overflow-x-auto no-scrollbar">
                 {r.photos.map((src, j) => (
@@ -68,12 +70,7 @@ export function ReviewList({ items }: { items: Review[] }) {
         ))}
       </section>
 
-      {zoom && (
-        <div className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-3" onClick={() => setZoom(null)} role="dialog" aria-label="Foto da avaliação">
-          <img src={zoom} alt="" className="max-w-full max-h-full rounded-lg" />
-          <button aria-label="Fechar" className="absolute top-4 right-4 text-white text-3xl leading-none">×</button>
-        </div>
-      )}
+      {zoom && <PhotoZoom src={zoom} close={() => setZoom(null)} />}
     </>
   );
 }

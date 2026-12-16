@@ -26,28 +26,6 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-
 @keyframes live { 0%,100%{opacity:1} 50%{opacity:.55} }
 
 
-
-/* Banner da promoção */
-.camp-glow { position:absolute; width:240px; height:240px; left:-70px; top:-110px; border-radius:50%; background:radial-gradient(circle, rgba(238,77,45,.6), transparent 65%); animation: camp-drift 7s ease-in-out infinite alternate; }
-.camp-glow-2 { left:auto; right:-60px; top:-60px; animation-duration:5.5s; animation-direction:alternate-reverse; }
-.camp-lines { position:absolute; inset:0 -40px; background:repeating-linear-gradient(115deg, rgba(255,255,255,.05) 0 1px, transparent 1px 14px); animation: camp-lines 3s linear infinite; }
-.camp-title { animation: camp-in .6s cubic-bezier(.2,.9,.3,1.2) both; }
-.camp-hot { background:linear-gradient(100deg, #ff5a36 0 38%, #ffd2c4 50%, #ff5a36 62% 100%) 100% 0 / 260% 100%; -webkit-background-clip:text; background-clip:text; color:transparent; padding-right:.12em; animation: camp-sheen 3.2s ease-in-out infinite; }
-.camp-tag { transform:skewX(-12deg); animation: camp-tag .5s .25s cubic-bezier(.2,.9,.3,1.3) both; }
-.camp-tag > span { transform:skewX(12deg); }
-.camp-off { animation: camp-beat 1.8s ease-in-out infinite; transform-origin:100% 50%; }
-.camp-ticker { animation: camp-ticker 26s linear infinite; }
-.camp-shine { position:absolute; inset:0 auto 22px 0; width:70px; background:linear-gradient(100deg, transparent, rgba(255,255,255,.22), transparent); transform:translateX(-120px) skewX(-18deg); animation: camp-shine 4.2s ease-in-out infinite; pointer-events:none; }
-@keyframes camp-drift { to { transform:translate(60px, 34px) scale(1.15); } }
-@keyframes camp-lines { to { transform:translateX(15.45px); } }
-@keyframes camp-in { from { opacity:0; transform:translateX(-24px); } }
-@keyframes camp-tag { from { opacity:0; transform:skewX(-12deg) translateX(-18px); } }
-@keyframes camp-sheen { 0%,35% { background-position:100% 0; } 85%,100% { background-position:0 0; } }
-@keyframes camp-beat { 0%,100% { transform:scale(1); } 50% { transform:scale(1.07); } }
-@keyframes camp-ticker { to { transform:translateX(-50%); } }
-@keyframes camp-shine { 0%,45% { transform:translateX(-120px) skewX(-18deg); } 85%,100% { transform:translateX(560px) skewX(-18deg); } }
-@media (prefers-reduced-motion: reduce) { .camp *, .camp { animation:none !important; } .camp-shine { display:none; } }
-
 /* Painel administrativo */
 .admin-root { font-family: 'Inter Variable', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-feature-settings: 'cv11', 'ss01'; -webkit-font-smoothing: antialiased; color:#0f172a; }
 .admin-root ::selection { background: rgba(238,77,45,.18); }

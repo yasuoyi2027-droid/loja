@@ -28,7 +28,7 @@ export function BottomBar() {
             <span className="w-px h-7 bg-black/15" />
             <button type="button" onClick={openSheet} aria-label="Adicionar ao carrinho" className="flex-1 h-full flex items-center justify-center"><I.CartAdd className="w-[26px] h-[26px]" /></button>
           </div>
-          <button type="button" onClick={openSheet} className="w-1/2 bg-brand text-[15px]">Compre agora</button>
+          <button type="button" onClick={openSheet} className="w-1/2 bg-[#d0202a] text-[15px]">Compre agora</button>
         </div>
       </div>
     </div>

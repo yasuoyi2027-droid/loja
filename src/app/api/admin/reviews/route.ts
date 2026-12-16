@@ -37,7 +37,7 @@ async function save(body: any) {
     const u = body.upsert;
     const rating = Number(u.rating);
     const user = str(u.user, 40);
-    const text = str(u.text, 1000);
+    const text = String(u.text ?? '').split(/\r?\n/).map((l) => str(l, 1000)).filter(Boolean).join('\n').slice(0, 1000);
     const date = str(u.date, 10);
     if (!user) return bad('Informe o nome de quem avaliou.');
     if (!Number.isInteger(rating) || rating < 1 || rating > 5) return bad('A nota vai de 1 a 5 estrelas.');

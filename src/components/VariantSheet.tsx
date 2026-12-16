@@ -114,7 +114,7 @@ export function VariantSheet() {
         {/* CTA */}
         <div className="fixed left-0 right-0 bottom-0 max-w-[480px] mx-auto bg-white p-2 border-t grid grid-cols-2 gap-2">
           <button onClick={addToCart} disabled={soldOut} className="disabled:opacity-40 border border-shop text-shop text-[14px] font-medium py-3 rounded-[3px]">Adicionar ao Carrinho</button>
-          <button onClick={addToCart} disabled={soldOut} className="disabled:opacity-40 bg-brand text-white text-[14px] font-medium py-3 rounded-[3px]">{soldOut ? 'Esgotado' : 'Compre agora'}</button>
+          <button onClick={addToCart} disabled={soldOut} className="disabled:opacity-40 bg-[#d0202a] text-white text-[14px] font-medium py-3 rounded-[3px]">{soldOut ? 'Esgotado' : 'Compre agora'}</button>
         </div>
       </div>
     </div>

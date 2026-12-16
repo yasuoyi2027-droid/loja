@@ -128,8 +128,63 @@ export type ReviewData = {
   total: number; // total de avaliações exibido
   sold: string; // "10mil+", "320"… vazio = não mostra
   items: Review[];
+  shopeeAdded?: boolean; // as avaliações da Shopee já entraram na lista salva (apagar uma no painel não a traz de volta)
   sourceName: string; // site de onde vêm nota, total e vendidos; vazio = números da própria loja
 };
+
+/** Avaliações de clientes do anúncio da loja na Shopee, com o texto e a foto que cada um enviou. */
+const SHOPEE_REVIEWS: Review[] = [
+  {
+    id: 'shopee-1',
+    user: 'thezoebrasil',
+    rating: 5,
+    variation: 'Base Reta - Bronze',
+    date: '2026-11-06',
+    text: 'Maravilhoso como sempre já é minha terceira compra com a Lopazzi e é o maior sucesso por aqui sempre chegando antes do prazo e chega certinho sem quebra ou danificações',
+    photos: ['/images/avaliacoes/a1.webp'],
+    source: 'Shopee',
+  },
+  {
+    id: 'shopee-2',
+    user: 'adrianasalles2',
+    rating: 5,
+    variation: 'Retangular - Dourado',
+    date: '2026-10-28',
+    text: 'Qualidade: vocês nao tao entendendo a qualidade é perfeita e espelho de milhões viu',
+    photos: ['/images/avaliacoes/a2.webp'],
+    source: 'Shopee',
+  },
+  {
+    id: 'shopee-3',
+    user: 'silviamendes1000',
+    rating: 5,
+    variation: 'Retangular - Dourado',
+    date: '2026-08-11',
+    text: 'Qualidade: excelente\nLuz: led com 3 cores são perfeitas\nCor: as cores mudam com o botão\nComprei sem medo.... E maravilhoso e cheguei bem antes do prazo',
+    photos: ['/images/avaliacoes/a3.webp'],
+    source: 'Shopee',
+  },
+  {
+    id: 'shopee-4',
+    user: 'c*****a',
+    rating: 5,
+    variation: 'Base Reta - Dourado',
+    date: '2026-08-10',
+    text: 'Qualidade: excelente qualidade\nLuz: financiamento dos leds excelente\nCor: linda cor\nPodem comprar sem medo, entrega rápida, excelente atendimento. Melhor comprar que fiz da shopee. Espelho lindo e grande. Estava sem tomada na hora do vídeo mais os pede funcionou bem, pode comprar que vai amar',
+    photos: ['/images/avaliacoes/a4.webp'],
+    source: 'Shopee',
+  },
+  {
+    id: 'shopee-5',
+    user: 'npdxa43360t83wibr23vg2tda9ay',
+    rating: 5,
+    variation: 'Base Reta - Dourado',
+    date: '2026-07-22',
+    text: 'Qualidade: O espelho é de ótima qualidade e chegou sem danos.\nLuz: O LED tem três intensidades e ajuda bastante no visual.\nCor: As cores do espelho são bonitas e compõe o ambiente.',
+    photos: ['/images/avaliacoes/a5.webp'],
+    source: 'Shopee',
+  },
+];
 
 export const DEFAULT_REVIEWS: ReviewData = {
   rating: 4.9,
@@ -147,7 +202,9 @@ export const DEFAULT_REVIEWS: ReviewData = {
       photos: [],
       source: 'Shopee',
     },
+    ...SHOPEE_REVIEWS,
   ],
+  shopeeAdded: true,
 };
 
 export const DEFAULT_CONFIG: Config = {
@@ -173,7 +230,7 @@ export const DEFAULT_CONFIG: Config = {
     supportEmail: 'suporte@achadinhoshow.com.br',
     supportWhatsapp: '5511921880012',
     siteUrl: 'https://achadinhoshow.shop',
-    promoName: 'Black Friday prorrogada',
+    promoName: 'Ofertas Relâmpago',
     campaignEnds: '',
     expireDays: 5,
     reminderHours: 6,
@@ -258,11 +315,13 @@ export const DB = {
   reviews: {
     get: async (): Promise<ReviewData> => {
       const r = (await kvGet<Partial<ReviewData>>('reviews')) ?? {};
-      const items = (Array.isArray(r.items) ? r.items : DEFAULT_REVIEWS.items).map((x) =>
+      const saved = Array.isArray(r.items) ? r.items : null;
+      const list = !saved ? DEFAULT_REVIEWS.items : r.shopeeAdded ? saved : [...saved, ...SHOPEE_REVIEWS].sort((a, b) => b.date.localeCompare(a.date));
+      const items = list.map((x) =>
         // a avaliação inicial veio do anúncio, e as fotos dela eram imagens de divulgação
         x.id === 'seed-1' ? { ...x, source: 'Shopee', photos: x.photos.filter((p) => !/^\/images\/produto\/r[123]\.webp$/.test(p)) } : x);
       const sourceName = (r.sourceName ?? DEFAULT_REVIEWS.sourceName).replace(/^Lopazzi na /, '');
-      return structuredClone({ ...DEFAULT_REVIEWS, ...r, sourceName, items });
+      return structuredClone({ ...DEFAULT_REVIEWS, ...r, sourceName, items, shopeeAdded: true });
     },
     set: (r: ReviewData) => kvSet('reviews', r),
   },
@@ -271,13 +330,15 @@ export const DB = {
     get: async (): Promise<Config> => {
       const c = (await kvGet<Partial<Config>>('config')) ?? {};
       const D = DEFAULT_CONFIG;
+      const store = { ...D.store, ...c.store };
+      if (store.promoName === 'Black Friday prorrogada') store.promoName = D.store.promoName; // nome antigo da promoção
       return {
         pixel: { ...D.pixel, ...c.pixel, events: { ...D.pixel.events, ...(c.pixel?.events ?? {}) } },
         gateway: { ...D.gateway, ...c.gateway },
         email: { ...D.email, ...c.email, templates: { ...D.email.templates, ...(c.email?.templates ?? {}) } },
         carrier: { ...D.carrier, ...c.carrier },
         delivery: { options: structuredClone(c.delivery?.options?.length ? c.delivery.options : D.delivery.options) },
-        store: { ...D.store, ...c.store },
+        store,
       };
     },
     patch: (patch: { [K in keyof Config]?: Partial<Config[K]> }) =>
