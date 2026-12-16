@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAddress, addressComplete, currentAddress, EMPTY_ADDRESS, type Address, type SavedAddress } from '@/lib/store';
+import { validEmail } from '@/lib/validators';
 import { UFS } from '@/data/products';
 import { I } from '@/components/icons';
 
@@ -35,7 +36,7 @@ export default function EnderecoPage() {
 
   function openForm(a?: SavedAddress) {
     setEditing(a?.id ?? '');
-    setAddr(a ?? { ...EMPTY_ADDRESS, name: current.name, phone: current.phone });
+    setAddr(a ?? { ...EMPTY_ADDRESS, name: current.name, phone: current.phone, email: current.email });
     setTried(false);
     setCepStatus('idle');
     setTab('form');
@@ -137,6 +138,7 @@ export default function EnderecoPage() {
       <section className="bg-white">
         <Field label="Nome completo do destinatário" value={addr.name} onChange={(v) => set({ name: v })} error={miss(addr.name)} autoComplete="name" />
         <Field label="Número de telefone" value={maskPhone(addr.phone)} onChange={(v) => set({ phone: v.replace(/\D/g, '').slice(0, 11) })} error={tried && addr.phone.replace(/\D/g, '').length < 10} inputMode="tel" autoComplete="tel" />
+        <Field label="E-mail (para confirmação e rastreio)" value={addr.email} onChange={(v) => set({ email: v.trim() })} error={tried && !validEmail(addr.email)} inputMode="email" autoComplete="email" />
       </section>
 
       <div className="px-3 pt-4 pb-1 text-[12px] text-ink-faint">Endereço</div>

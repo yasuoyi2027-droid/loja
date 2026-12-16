@@ -84,8 +84,8 @@ export function TopBar({ showBack = true, tone = 'white', overlay = false }: { s
             onChange={(e) => setQ(e.target.value)}
             type="search"
             enterKeyHint="search"
-            aria-label={`Buscar na ${storeName}`}
-            placeholder={`Buscar na ${storeName}`}
+            aria-label="Buscar"
+            placeholder="Buscar"
             className="flex-1 min-w-0 bg-transparent outline-none text-[13px] text-ink placeholder:text-ink-faint"
           />
         </form>

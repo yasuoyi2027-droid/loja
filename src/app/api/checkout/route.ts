@@ -11,6 +11,7 @@ import { priceOrder } from '@/lib/pricing';
 import { UFS } from '@/data/products';
 import { dbMode } from '@/lib/sqlite';
 import { isAdmin } from '@/lib/auth';
+import { orderView } from '@/lib/order-view';
 import { cleanAd } from '@/lib/meta-capi';
 import { cleanVisitor, markVisit, visitOf } from '@/lib/visits';
 
@@ -22,7 +23,8 @@ const digits = (v: unknown, max = 14) => String(v ?? '').replace(/\D/g, '').slic
 export async function POST(req: Request) {
   if (dbMode() === 'none') return NextResponse.json({ ok: false, error: 'A loja ainda não está recebendo pedidos. Tente mais tarde.' }, { status: 503 });
   // freio contra robô criando pedido em massa (cada pedido reserva estoque)
-  if (await tooMany('order:' + clientIp(req.headers), 12, 10 * 60_000) || await tooMany('order:*', 600, 10 * 60_000)) {
+  const [busy, flood] = await Promise.all([tooMany('order:' + clientIp(req.headers), 12, 10 * 60_000), tooMany('order:*', 600, 10 * 60_000)]);
+  if (busy || flood) {
     return NextResponse.json({ ok: false, error: 'Muitos pedidos em sequência. Aguarde alguns minutos e tente de novo.' }, { status: 429 });
   }
   let body: any;
@@ -33,7 +35,7 @@ export async function POST(req: Request) {
   }
 
   try {
-    const cfg = await DB.config.get();
+    const [cfg, catalog] = await Promise.all([DB.config.get(), DB.catalog.get()]);
     const method = body?.method;
     if (method !== 'pix' && method !== 'card') {
       return NextResponse.json({ ok: false, error: 'Escolha um método de pagamento.' }, { status: 400 });
@@ -43,7 +45,6 @@ export async function POST(req: Request) {
     }
 
     // Preço: o servidor recalcula a partir do catálogo. Nada de preço/total vindo do navegador é usado.
-    const catalog = await DB.catalog.get();
     const uf = clean(body?.addr?.state, 2).toUpperCase();
     // opção de entrega: a escolhida ou, para telas abertas antes da mudança, a primeira ligada
     const options = activeOptions(cfg.delivery.options);
@@ -121,7 +122,7 @@ export async function POST(req: Request) {
       } else await makePix(id, origin).catch((e) => console.error('[checkout] pix', id, e)); // o pedido já existe: o cliente gera o Pix na página dele
     }
     after(async () => { const o = await DB.orders.get(id); if (o?.status === 'pix_pending') await notifyNewOrder(o); });
-    return NextResponse.json({ ok: true, orderId: id, total: order.total, trackingCode: order.trackingCode });
+    return NextResponse.json({ ok: true, orderId: id, total: order.total, trackingCode: order.trackingCode, view: await orderView((await DB.orders.get(id)) ?? order, cfg) });
   } catch (e) {
     if (e instanceof StockError) {
       return NextResponse.json({ ok: false, code: 'stock', error: e.left > 0 ? `Só restam ${e.left} unidades do modelo ${e.variant}. Ajuste a quantidade no carrinho.` : `O modelo ${e.variant} acabou de esgotar. Escolha outro para continuar.` }, { status: 409 });

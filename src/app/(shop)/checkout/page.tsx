@@ -10,10 +10,12 @@ import { priceOrder, brl, type PayMethod } from '@/lib/pricing';
 import { useShop } from '@/components/ShopContext';
 import { pixCheaper, priceNote, sumCoupons } from '@/data/products';
 import { I } from '@/components/icons';
+import { Waiting } from '@/components/OrderProblem';
 import { CouponSheet } from '@/components/CouponSheet';
 import { CardForm, EMPTY_CARD, cardPayload } from '@/components/CardForm';
-import { cardProblem, validCpf, validEmail } from '@/lib/validators';
+import { cardProblem, validCpf } from '@/lib/validators';
 import { deliveryText } from '@/lib/delivery';
+import { rememberOrder } from '@/lib/last-order';
 
 
 export default function CheckoutPage() {
@@ -23,8 +25,7 @@ export default function CheckoutPage() {
   const items = useMemo(() => cartItems.filter((i) => i.selected !== false), [cartItems]);
   const addr = useAddress(currentAddress);
   const cpf = useAddress((s) => s.cpf);
-  const email = useAddress((s) => s.email);
-  const setBuyer = useAddress((s) => s.setBuyer);
+  const setCpf = useAddress((s) => s.setCpf);
   const r = useRouter();
 
   const [hydrated, setHydrated] = useState(false);
@@ -34,6 +35,7 @@ export default function CheckoutPage() {
   const [error, setError] = useState('');
   const [couponOpen, setCouponOpen] = useState(false);
   const [tried, setTried] = useState(false);
+  const [done, setDone] = useState(false);
   const [shipId, setShipId] = useState('');
   const ship = delivery.find((o) => o.id === shipId) ?? delivery[0];
   const [pay, setPay] = useState({ pix: true, card: cardOn, cardForm: false });
@@ -98,16 +100,15 @@ export default function CheckoutPage() {
   useEffect(() => { if (hasItems) countVisit('checkout'); }, [hasItems]); // vale também para quem recarrega ou volta direto no checkout
 
   const addressComplete = hydrated && isAddressComplete(addr);
-  const buyerOk = validCpf(cpf) && validEmail(email);
 
   async function fazerPedido() {
     if (loading) return;
     setError('');
     setTried(true);
-    if (!addressComplete) return setError(addr.name ? 'Complete seu endereço de entrega para continuar.' : 'Adicione seu endereço de entrega para continuar.');
-    if (!buyerOk) {
-      document.getElementById('seus-dados')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-      return setError(!validCpf(cpf) ? 'Digite um CPF válido para continuar.' : 'Digite um e-mail válido para continuar.');
+    if (!addressComplete) return setError(addr.name ? 'Complete seu endereço e e-mail para continuar.' : 'Adicione seu endereço de entrega para continuar.');
+    if (!validCpf(cpf)) {
+      document.getElementById('cpf')?.focus();
+      return setError(cpf ? 'CPF inválido. Confira os números.' : 'Adicione seu CPF para continuar.');
     }
     if (!method) return setError('Escolha um método de pagamento.');
     if (!priced) return setError('Seu carrinho tem um item indisponível. Volte ao carrinho e revise.');
@@ -115,11 +116,12 @@ export default function CheckoutPage() {
     const problem = withCard ? cardProblem(cardPayload(card)) : '';
     if (problem) return setError(problem);
     setLoading(true);
+    let placed = false;
     try {
       const res = await fetch('/api/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ items: items.map((i) => ({ variantSku: i.variantSku, qty: i.qty })), addr: { ...addr, cpf, email }, delivery: ship.id, method, note, visitor: visitorId(), ad: adInfo(), expected: priced.total, ...(withCard ? { card: cardPayload(card) } : {}) }),
+        body: JSON.stringify({ items: items.map((i) => ({ variantSku: i.variantSku, qty: i.qty })), addr: { ...addr, cpf }, delivery: ship.id, method, note, visitor: visitorId(), ad: adInfo(), expected: priced.total, ...(withCard ? { card: cardPayload(card) } : {}) }),
       });
       const j = await res.json().catch(() => ({}));
       if (!res.ok || !j.ok) {
@@ -127,14 +129,17 @@ export default function CheckoutPage() {
         if (j.code && j.code !== 'card') r.refresh(); // preço ou estoque mudou: atualiza os valores da tela
         return;
       }
-      await onOrderPlaced({ orderId: j.orderId, method, value: j.total, units: priced.units, contentIds: items.map((i) => i.variantSku) });
-      r.push(`/obrigado?order=${j.orderId}`);
+      void onOrderPlaced({ orderId: j.orderId, method, value: j.total, units: priced.units, contentIds: items.map((i) => i.variantSku) });
+      if (j.view) rememberOrder(j.view); // a tela do Pix abre já com o código
+      placed = true;
+      setDone(true);
+      r.replace(`/${method === 'pix' ? 'pagamento' : 'obrigado'}?order=${j.orderId}`);
       removeMany(items.map((i) => i.variantSku));
       try { sessionStorage.removeItem('as-pay'); sessionStorage.removeItem('as-note'); sessionStorage.removeItem('as-ship'); } catch {}
     } catch {
       setError('Sem conexão. Verifique sua internet e tente novamente.');
     } finally {
-      setLoading(false);
+      if (!placed) setLoading(false); // pedido feito: segue no aviso até a tela do Pix abrir
     }
   }
 
@@ -146,6 +151,9 @@ export default function CheckoutPage() {
       </>
     );
   }
+
+  // fica até a próxima tela abrir: o carrinho já foi esvaziado e não pode aparecer no meio
+  if (done || (loading && method === 'pix')) return <Waiting text={method === 'pix' ? 'Gerando seu Pix…' : 'Abrindo seu pedido…'} />;
 
   if (!items.length) {
     return (
@@ -172,7 +180,7 @@ export default function CheckoutPage() {
     );
   }
 
-  const ready = addressComplete && buyerOk && !!method;
+  const ready = addressComplete && validCpf(cpf) && !!method;
 
   return (
     <>
@@ -191,10 +199,11 @@ export default function CheckoutPage() {
                   <div className="text-[13px] text-ink mt-0.5 leading-snug">
                     <span className="font-semibold">{addr.name}</span> · {fmtPhone(addr.phone)}<br />
                     {addr.street}, {addr.noNumber ? 'S/N' : addr.number}{addr.complement ? ' · ' + addr.complement : ''}<br />
-                    {addr.neighborhood ? addr.neighborhood + ', ' : ''}{addr.city}/{addr.state} · CEP {addr.cep.replace(/^(\d{5})(\d{3})$/, '$1-$2')}
+                    {addr.neighborhood ? addr.neighborhood + ' — ' : ''}{addr.city}/{addr.state} · CEP {addr.cep.replace(/^(\d{5})(\d{3})$/, '$1-$2')}
+                    <div className="text-ink-soft mt-0.5 truncate">{addr.email}</div>
                   </div>
                 ) : (
-                  <div className="text-brand text-sm">{addr.name ? 'Complete seu endereço' : 'Adicione seu endereço de entrega'}</div>
+                  <div className="text-brand text-sm">{addr.name ? 'Complete seu endereço e e-mail' : 'Adicione seu endereço de entrega'}</div>
                 )}
               </div>
               <span className="text-[12px] text-ink-soft shrink-0 flex items-center gap-0.5">
@@ -202,15 +211,14 @@ export default function CheckoutPage() {
               </span>
             </div>
           </Link>
-        </section>
-
-        {/* Quem compra */}
-        <section id="seus-dados" className="bg-white mt-2 p-3">
-          <div className="font-bold flex items-center gap-2"><I.Id className="w-5 h-5 text-brand" /> Seus dados</div>
-          <BuyerField label="CPF" value={maskCpf(cpf)} onChange={(v) => { setBuyer({ cpf: v.replace(/\D/g, '').slice(0, 11) }); setError(''); }} placeholder="000.000.000-00" inputMode="numeric"
-            problem={(tried || cpf.length === 11) && !validCpf(cpf) ? (cpf.length === 11 ? 'CPF inválido. Confira os números.' : 'Digite os 11 números do CPF.') : ''} />
-          <BuyerField label="E-mail" value={email} onChange={(v) => { setBuyer({ email: v.trim() }); setError(''); }} placeholder="Para receber o código de rastreio" inputMode="email" autoComplete="email"
-            problem={tried && !validEmail(email) ? 'Digite um e-mail válido.' : ''} />
+          <label className="mx-3 border-t py-2.5 text-sm flex items-center cursor-text">
+            <I.Id className="w-5 h-5 mr-2 text-ink-soft" />
+            <span>CPF</span>
+            <input id="cpf" value={maskCpf(cpf)} onChange={(e) => { setCpf(e.target.value.replace(/\D/g, '').slice(0, 11)); setError(''); }} placeholder="Adicionar CPF" inputMode="numeric" autoComplete="off"
+              aria-invalid={(tried || cpf.length === 11) && !validCpf(cpf)}
+              className={`ml-auto flex-1 min-w-0 text-right outline-none bg-transparent placeholder:text-ink-faint ${(tried || cpf.length === 11) && !validCpf(cpf) ? 'text-brand placeholder:text-brand' : 'text-ink'}`} />
+            <I.Chevron className="w-3 h-3 ml-0.5 text-ink-faint" />
+          </label>
         </section>
 
         {/* Itens */}
@@ -262,13 +270,13 @@ export default function CheckoutPage() {
               const f = priceOrder(PRODUCT, lines, method, addr.state, o.price);
               if (!f) return null;
               return (
-                <label key={o.id} className={`block border rounded-lg p-3 cursor-pointer ${on ? 'border-emerald-500 bg-emerald-50' : 'border-gray-200'}`}>
+                <label key={o.id} className={`block border-2 rounded-lg p-3 cursor-pointer ${on ? 'border-emerald-500 bg-emerald-50' : 'border-gray-200'}`}>
                   <input type="radio" name="entrega" checked={on} onChange={() => setShipId(o.id)} className="sr-only" />
                   <span className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-sm flex items-center gap-2"><I.Truck className={`w-[18px] h-[18px] shrink-0 ${on ? 'text-emerald-600' : 'text-ink-faint'}`} />{o.name}</span>
-                    <span className="text-sm shrink-0">{f.freight < f.freightFull && <s className="text-ink-faint">{brl(f.freightFull)}</s>} <b className={f.freight > 0 ? '' : 'text-emerald-600'}>{f.freight > 0 ? brl(f.freight) : 'Grátis'}</b></span>
+                    <span className="font-bold text-sm">{o.name}</span>
+                    <span className="text-sm shrink-0">{f.freight < f.freightFull && <s className="text-ink-faint">{brl(f.freightFull)}</s>} <b>{f.freight > 0 ? brl(f.freight) : 'Grátis'}</b></span>
                   </span>
-                  <span className="block text-[13px] text-ink mt-1 pl-[26px]">{deliveryText(o)}</span>
+                  <span className="block text-xs text-ink mt-1">{deliveryText(o)}</span>
                 </label>
               );
             })}
@@ -363,16 +371,6 @@ export default function CheckoutPage() {
       </main>
       <CouponSheet open={couponOpen} onClose={() => setCouponOpen(false)} />
     </>
-  );
-}
-
-function BuyerField({ label, value, onChange, placeholder, inputMode, autoComplete, problem }: { label: string; value: string; onChange: (v: string) => void; placeholder: string; inputMode: 'numeric' | 'email'; autoComplete?: string; problem: string }) {
-  return (
-    <label className={`block mt-2 border rounded-lg px-3 py-2 ${problem ? 'border-brand' : 'border-gray-200'}`}>
-      <span className={`block text-[11px] ${problem ? 'text-brand' : 'text-ink-faint'}`}>{label}</span>
-      <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} inputMode={inputMode} autoComplete={autoComplete} aria-invalid={!!problem} className="w-full outline-none text-[16px] leading-6 text-ink bg-transparent placeholder:text-gray-300" />
-      {problem && <span className="block text-[11px] text-brand mt-0.5">{problem}</span>}
-    </label>
   );
 }
 
