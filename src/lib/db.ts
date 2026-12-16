@@ -1,7 +1,7 @@
 // Acesso aos dados da loja (SQL em sqlite.ts).
 import crypto from 'node:crypto';
 import { db, kvGet, kvSet, tx } from './sqlite';
-import { DEFAULT_CATALOG, type Catalog } from '@/data/products';
+import { DEFAULT_CATALOG, RETIRED_IMAGES, type Catalog } from '@/data/products';
 import { rnCheckDigit, type TrackingEvent, type OrderStatus } from './tracking';
 
 export type ReturnKind = 'troca' | 'devolucao' | 'defeito';
@@ -118,18 +118,23 @@ export type Review = {
   date: string; // AAAA-MM-DD
   text: string;
   photos: string[];
+  source?: string; // feita em outro site: "Lopazzi na Shopee"
 };
 export type ReviewData = {
   rating: number; // nota média exibida
   total: number; // total de avaliações exibido
   sold: string; // "10mil+", "320"… vazio = não mostra
   items: Review[];
+  sourceName: string; // anúncio de onde vêm nota, total e vendidos; vazio = números da própria loja
+  sourceUrl: string;
 };
 
 export const DEFAULT_REVIEWS: ReviewData = {
   rating: 4.9,
   total: 6100,
   sold: '10mil+',
+  sourceName: 'Lopazzi na Shopee',
+  sourceUrl: 'https://shopee.com.br/product/831755482/23497987706',
   items: [
     {
       id: 'seed-1',
@@ -138,7 +143,8 @@ export const DEFAULT_REVIEWS: ReviewData = {
       variation: 'ARCOS DOURADO',
       date: '2026-11-28',
       text: 'Ele é lindo, opção de parede ou de pé, parece ter muita qualidade, veio muito bem embalado.',
-      photos: ['/images/produto/r1.webp', '/images/produto/r2.webp', '/images/produto/r3.webp'],
+      photos: [],
+      source: 'Lopazzi na Shopee',
     },
   ],
 };
@@ -230,7 +236,8 @@ export const DB = {
     get: async (): Promise<Catalog> => {
       const c = (await kvGet<Partial<Catalog>>('catalog')) ?? {};
       const D = DEFAULT_CATALOG;
-      return structuredClone({ ...D, ...c, slug: D.slug, freight: { ...D.freight, ...c.freight, regions: { ...D.freight.regions, ...(c.freight?.regions ?? {}) } } });
+      const kept = (c.images ?? []).filter((x) => !RETIRED_IMAGES.includes(x));
+      return structuredClone({ ...D, ...c, slug: D.slug, images: kept.length ? kept : D.images, freight: { ...D.freight, ...c.freight, regions: { ...D.freight.regions, ...(c.freight?.regions ?? {}) } } });
     },
     /** Salva a edição do painel sem perder vendas feitas enquanto a tela estava aberta: estoque entra como diferença. */
     save: (next: Catalog, stockSeen: Record<string, number>) =>
@@ -249,7 +256,10 @@ export const DB = {
   reviews: {
     get: async (): Promise<ReviewData> => {
       const r = (await kvGet<Partial<ReviewData>>('reviews')) ?? {};
-      return structuredClone({ ...DEFAULT_REVIEWS, ...r, items: Array.isArray(r.items) ? r.items : DEFAULT_REVIEWS.items });
+      const items = (Array.isArray(r.items) ? r.items : DEFAULT_REVIEWS.items).map((x) =>
+        // a avaliação inicial veio do anúncio, e as fotos dela eram imagens de divulgação
+        x.id === 'seed-1' ? { ...x, source: x.source ?? DEFAULT_REVIEWS.sourceName, photos: x.photos.filter((p) => !/^\/images\/produto\/r[123]\.webp$/.test(p)) } : x);
+      return structuredClone({ ...DEFAULT_REVIEWS, ...r, items });
     },
     set: (r: ReviewData) => kvSet('reviews', r),
   },

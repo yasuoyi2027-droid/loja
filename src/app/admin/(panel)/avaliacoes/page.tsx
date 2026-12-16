@@ -1,10 +1,11 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import { Hash, MessageSquareText, Pencil, Plus, ShoppingBag, Star, Trash2, User } from 'lucide-react';
+import { Hash, Link2, MessageSquareText, Pencil, Plus, ShoppingBag, Star, Store, Trash2, User, X } from 'lucide-react';
+import { PhotoInput } from '@/components/admin/PhotoInput';
 import { api, Avatar, Btn, Card, EmptyState, Field, Label, Loading, Notice, PageHeader, cx, inputCls, useToast } from '@/components/admin/ui';
 
 type Review = { id: string; user: string; rating: number; variation?: string; date: string; text: string; photos: string[] };
-type Data = { rating: number; total: number; sold: string; items: Review[] };
+type Data = { rating: number; total: number; sold: string; sourceName: string; sourceUrl: string; items: Review[] };
 type Draft = { id: string; user: string; rating: number; variation: string; date: string; text: string; photos: string };
 
 const today = () => {
@@ -13,13 +14,14 @@ const today = () => {
 };
 const emptyDraft = (): Draft => ({ id: '', user: '', rating: 5, variation: '', date: today(), text: '', photos: '' });
 const brDate = (iso: string) => iso.split('-').reverse().join('/');
+const photosOf = (d: Draft) => d.photos.split('\n').map((s) => s.trim()).filter(Boolean);
 const input = inputCls;
 const area = cx(inputCls, 'h-auto py-2.5 leading-relaxed');
 
 export default function AvaliacoesAdmin() {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState('');
-  const [summary, setSummary] = useState({ rating: '', total: '', sold: '' });
+  const [summary, setSummary] = useState({ rating: '', total: '', sold: '', sourceName: '', sourceUrl: '' });
   const [summaryDirty, setSummaryDirty] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState('');
@@ -29,7 +31,7 @@ export default function AvaliacoesAdmin() {
 
   const apply = useCallback((d: Data) => {
     setData(d);
-    setSummary({ rating: String(d.rating).replace('.', ','), total: String(d.total), sold: d.sold ?? '' });
+    setSummary({ rating: String(d.rating).replace('.', ','), total: String(d.total), sold: d.sold ?? '', sourceName: d.sourceName ?? '', sourceUrl: d.sourceUrl ?? '' });
     setSummaryDirty(false);
   }, []);
 
@@ -55,7 +57,7 @@ export default function AvaliacoesAdmin() {
 
   async function saveReview() {
     if (!draft) return;
-    const photos = draft.photos.split('\n').map((s) => s.trim()).filter(Boolean);
+    const photos = photosOf(draft);
     const ok = await send('review', { upsert: { ...draft, photos } }, draft.id ? 'Avaliação atualizada.' : 'Avaliação adicionada.');
     if (ok) setDraft(null);
   }
@@ -69,7 +71,7 @@ export default function AvaliacoesAdmin() {
 
   return (
     <div>
-      <PageHeader icon={Star} title="Avaliações" desc="O que aparece na página do produto, na home e em “Avaliações do produto”.">
+      <PageHeader icon={Star} title="Avaliações" desc="As 4 mais recentes aparecem na página do produto. Todas ficam em “Avaliações do produto”.">
         {!draft && <Btn icon={Plus} onClick={() => setDraft(emptyDraft())}>Nova avaliação</Btn>}
       </PageHeader>
 
@@ -108,11 +110,18 @@ export default function AvaliacoesAdmin() {
                 <Label>Texto</Label>
                 <textarea rows={4} maxLength={1000} value={draft.text} onChange={(e) => setDraft({ ...draft, text: e.target.value })} className={area} placeholder="O que o cliente escreveu." />
               </label>
-              <label className="block mt-4">
-                <Label hint="opcional">Fotos</Label>
-                <textarea rows={3} value={draft.photos} onChange={(e) => setDraft({ ...draft, photos: e.target.value })} className={cx(area, 'font-mono text-[12.5px]')} placeholder={'https://…/foto1.jpg\nhttps://…/foto2.jpg'} spellCheck={false} />
-                <span className="block text-[12px] text-slate-500 mt-1.5">Um endereço de imagem por linha, até 6. Aceita https:// ou arquivos da pasta public (ex.: /images/produto/r1.webp).</span>
-              </label>
+              <div className="mt-4">
+                <Label hint="opcional, até 6">Fotos do cliente</Label>
+                <div className="flex flex-wrap gap-3">
+                  {photosOf(draft).map((src, i) => (
+                    <div key={src + i} className="relative">
+                      <img src={src} alt={`Foto ${i + 1}`} className="w-[112px] h-[112px] rounded-xl object-cover bg-slate-100 border border-slate-200" />
+                      <button type="button" aria-label={`Remover foto ${i + 1}`} onClick={() => setDraft({ ...draft, photos: photosOf(draft).filter((_, j) => j !== i).join('\n') })} className="absolute right-1.5 top-1.5 w-7 h-7 rounded-full bg-white/95 text-slate-600 hover:text-rose-600 shadow flex items-center justify-center"><X className="w-4 h-4" /></button>
+                    </div>
+                  ))}
+                  {photosOf(draft).length < 6 && <PhotoInput big label="Adicionar foto da avaliação" onDone={(src) => setDraft((d) => d && { ...d, photos: [...photosOf(d), src].join('\n') })} onError={(m) => toast.show(m, 'error')} />}
+                </div>
+              </div>
               <div className="mt-4 flex gap-2">
                 <Btn onClick={saveReview} busy={busy === 'review'}>{draft.id ? 'Salvar alterações' : 'Adicionar avaliação'}</Btn>
                 <Btn variant="ghost" onClick={() => setDraft(null)}>Cancelar</Btn>
@@ -159,10 +168,12 @@ export default function AvaliacoesAdmin() {
             <Field icon={Star} label="Nota média" value={summary.rating} onChange={(v) => patchSummary({ rating: v })} placeholder="4,9" hint="De 1 a 5." />
             <Field icon={MessageSquareText} label="Total de avaliações" type="number" value={summary.total} onChange={(v) => patchSummary({ total: v })} hint="Coloque 0 para esconder nota e total na loja." />
             <Field icon={ShoppingBag} label="Vendidos" value={summary.sold} onChange={(v) => patchSummary({ sold: v })} placeholder="Ex.: 320 ou 10mil+" hint="Deixe em branco para não mostrar." />
+            <Field icon={Store} label="Anúncio de onde vêm" value={summary.sourceName} onChange={(v) => patchSummary({ sourceName: v })} placeholder="Ex.: Lopazzi na Shopee" hint="Aparece junto dos números. Deixe em branco só quando eles forem das vendas desta loja." />
+            <Field icon={Link2} label="Link do anúncio" value={summary.sourceUrl} onChange={(v) => patchSummary({ sourceUrl: v })} placeholder="https://" />
             <Btn
               busy={busy === 'summary'}
               disabled={!summaryDirty}
-              onClick={() => send('summary', { summary: { rating: summary.rating, total: Number(summary.total || 0), sold: summary.sold } }, 'Números atualizados.')}
+              onClick={() => send('summary', { summary: { rating: summary.rating, total: Number(summary.total || 0), sold: summary.sold, sourceName: summary.sourceName, sourceUrl: summary.sourceUrl } }, 'Números atualizados.')}
             >
               Salvar números
             </Btn>

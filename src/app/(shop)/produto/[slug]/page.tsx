@@ -5,14 +5,18 @@ import { activeVariants, modelsOf, pixCheaper, priceNote } from '@/data/products
 import { freightFor } from '@/lib/pricing';
 import { ShopFooter } from '@/components/ShopFooter';
 import { getConfig, getCatalog, getReviews } from '@/lib/page-data';
-import { brl, fmtCount, fmtRating, fmtDate } from '@/lib/format';
+import { brl, fmtCount, fmtRating } from '@/lib/format';
 import { TopBar } from '@/components/TopBar';
 import { BottomBar } from '@/components/BottomBar';
 import { VariantSheet } from '@/components/VariantSheet';
 import { CampaignStrip } from '@/components/CampaignStrip';
 import { campaign } from '@/lib/site';
+import { Price } from '@/components/Price';
+import { ProductCard } from '@/components/ProductCard';
+import { RatingSource } from '@/components/RatingSource';
+import { ReviewItem } from '@/components/ReviewItem';
 import { Gallery } from '@/components/Gallery';
-import { CouponRow, ModelRow, SkuPreset } from '@/components/ProductActions';
+import { CouponRow, Favorite } from '@/components/ProductActions';
 import { I } from '@/components/icons';
 import { Especificacao, Descricao } from '@/components/ProductDetails';
 import { ViewContentTrack } from './ViewContentTrack';
@@ -44,158 +48,110 @@ export default async function ProductPage({ params, searchParams }: Props) {
   const minExtra = Math.min(...Object.values(p.freight.regions));
   const fFull = f.full + minExtra;
   const fFinal = Math.max(0, fFull - Math.min(fFull, f.coupon || 0));
-  const inStock = variants.some((v) => v.stock > 0);
   const cfg = await getConfig();
   const reviews = await getReviews();
   const chosen = variants.find((v) => v.sku === wanted);
-  const images = chosen ? [chosen.image, ...p.images] : p.images;
   const off = Math.round((1 - p.pricePix / p.priceFrom) * 100);
   const reviewsHref = `/produto/${p.slug}/avaliacoes`;
   const showRating = reviews.total > 0;
-  const first = reviews.items[0];
   const cardOn = cfg.gateway.cardEnabled;
   const camp = campaign(cfg);
 
+  const chevron = <I.Chevron className="w-3.5 h-3.5 text-[#bdbdbd] shrink-0" />;
+  const gap = <div className="h-3 bg-[#f5f5f5]" />;
+
   return (
     <>
-      <TopBar />
+      <TopBar overlay />
       <main className="safe-bottom bg-white">
         <ViewContentTrack />
-        <SkuPreset sku={chosen?.sku} />
 
-        <Gallery images={images} alt={p.title} />
+        <Gallery key={chosen?.sku ?? ''} images={p.images} alt={p.title} preset={chosen?.sku}>
+          {camp && <CampaignStrip name={camp} off={off} freeShipping={p.freight.free} ends={cfg.store.campaignEnds} />}
+        </Gallery>
 
-        {camp && <CampaignStrip name={camp} price={p.pricePix} from={p.priceFrom} off={off} ends={cfg.store.campaignEnds} />}
-
-        {/* Preço (com promoção, o valor fica na faixa) */}
-        <section className="px-3 pt-3">
-          {!camp && <div className="flex items-end gap-2">
-            <span className="text-brand font-extrabold text-[28px] leading-none">{brl(p.pricePix)}</span>
-            <span className="text-[13px] text-ink-faint line-through pb-0.5">{brl(p.priceFrom)}</span>
-            <span className="bg-brand text-white text-[11px] font-bold px-1.5 py-0.5 rounded-[3px] mb-0.5">-{off}%</span>
-          </div>}
-          <div className={`text-[12px] text-ink-soft ${camp ? '' : 'mt-1'}`}>
-            {!cardOn ? priceNote(p) : !pixCheaper(p) ? 'à vista, no Pix ou no cartão' : <>{priceNote(p)} · ou <b className="text-ink">{brl(p.priceOthers)}</b> no cartão</>}
+        {/* Preço e título */}
+        <section className="px-3 pt-4 pb-5">
+          <div className="flex items-end justify-between gap-2">
+            <Price value={p.pricePix} size={25} note={priceNote(p)} />
+            <div className="flex items-center gap-2 text-[13px] text-ink whitespace-nowrap">
+              {reviews.sold && <span>{reviews.sold} Vendido(s)</span>}
+              <Favorite />
+            </div>
           </div>
+          <div className="mt-2 flex items-center gap-1.5 text-[13px] text-ink flex-wrap">
+            {off > 0 && <><s className="text-ink-faint">{brl(p.priceFrom)}</s><span className="bg-[#feeeea] text-brand text-[12px] leading-none px-1 py-[3px] rounded-[2px]">-{off}%</span></>}
+            {cardOn && <span>{pixCheaper(p) ? `Ou ${brl(p.priceOthers)} no cartão` : 'no Pix ou no cartão'}</span>}
+          </div>
+          <h1 className="mt-3.5 text-[15px] leading-[20px] text-ink">{p.title}</h1>
+          {(showRating || reviews.sold) && <RatingSource name={reviews.sourceName} url={reviews.sourceUrl} className="mt-2.5" />}
         </section>
 
-        {/* Título */}
-        <div className="px-3 pt-3 pb-1 flex gap-2">
-          <span className="bg-brand text-white text-[11px] font-bold px-1.5 py-0.5 rounded shrink-0 self-start mt-0.5">Oficial</span>
-          <h1 className="text-[15px] text-ink leading-snug">{p.title}</h1>
-        </div>
-        {(showRating || reviews.sold) && (
-          <Link href={reviewsHref} className="px-3 pb-3 flex items-center gap-1.5 text-[12px] text-ink-soft">
-            {showRating && (
-              <>
-                <I.Star className="w-3.5 h-3.5 text-[#f5c518]" />
-                <b className="text-ink">{fmtRating(reviews.rating)}</b>
-                <span>({fmtCount(reviews.total)} avaliações)</span>
-              </>
-            )}
-            {showRating && reviews.sold && <span className="text-gray-300">|</span>}
-            {reviews.sold && <span>{reviews.sold} vendidos</span>}
-          </Link>
-        )}
+        {/* Frete e prazo */}
+        <Link href="/transportadora" className="border-t border-line px-3 py-3.5 flex items-center gap-2.5 text-[15px] text-ink">
+          <I.Truck className="w-[19px] h-[19px] text-shop shrink-0" />
+          <span className="flex-1 min-w-0 leading-5">
+            {fFinal > 0
+              ? <>Frete {varies && 'a partir de '}{f.coupon > 0 && <s className="text-[#bdbdbd]">{brl(fFull)}</s>} {brl(fFinal)}{f.coupon > 0 && ' com cupom'}</>
+              : <><span className="text-shop font-medium">Frete grátis</span>{fFull > 0 && <> <s className="text-[#bdbdbd]">{brl(fFull)}</s> R$0,00 com cupom</>}</>}
+            <span className="block text-[12px] leading-4 text-[#757575] mt-0.5">Entrega em até {cfg.carrier.totalDays} dias pela {cfg.carrier.name}</span>
+          </span>
+          {chevron}
+        </Link>
 
         <CouponRow />
 
-        {/* Frete e prazo */}
-        <Link href="/transportadora" className="border-t px-3 py-3.5 flex items-center gap-2.5 text-[14px] text-ink">
-          <I.Truck className="w-5 h-5 text-brand shrink-0" />
-          <span className="flex-1">
-            Frete {varies && 'a partir de '}{f.coupon > 0 && <><s className="text-ink-faint">{brl(fFull)}</s>{' '}</>}<b>{fFinal > 0 ? brl(fFinal) : 'grátis'}{f.coupon > 0 && ' com cupom'}</b>
-            <span className="block text-[12px] text-ink-soft mt-0.5">Entrega pela {cfg.carrier.name} em até {cfg.carrier.totalDays} dias · todo o Brasil</span>
-          </span>
-          <I.Chevron className="w-3.5 h-3.5 text-ink-faint shrink-0" />
-        </Link>
-
-        <ModelRow />
-
-        {/* Garantias */}
-        <Link href="/trocas" className="border-t px-3 py-3.5 flex items-center gap-2.5 text-[14px] text-ink">
-          <I.Shield className="w-5 h-5 text-brand shrink-0" />
+        <Link href="/trocas" className="border-t border-line px-3 h-12 flex items-center gap-2.5 text-[14px] text-ink">
+          <I.Shield className="w-[19px] h-[19px] text-shop shrink-0" />
           <span className="flex-1">7 dias para devolução · garantia de 90 dias</span>
-          <I.Chevron className="w-3.5 h-3.5 text-ink-faint shrink-0" />
+          {chevron}
         </Link>
 
         {/* Avaliações */}
-        {first && (
-          <section className="px-3 pt-4 pb-4 border-t-8 border-[#f5f5f5]">
-            <Link href={reviewsHref} className="flex items-center justify-between">
-              <div className="flex items-center gap-1.5 text-[14px]">
-                {showRating && (
-                  <>
-                    <span className="text-[20px] font-bold text-ink">{fmtRating(reviews.rating)}</span>
-                    <I.Star className="w-4 h-4 text-[#f5c518]" />
-                  </>
-                )}
-                <span className="text-ink">Avaliações do produto{showRating ? ` (${fmtCount(reviews.total)})` : ''}</span>
+        {reviews.items.length > 0 && (
+          <>
+            {gap}
+            <section>
+              <Link href={reviewsHref} className="px-3 h-[46px] flex items-center text-ink">
+                {showRating && <><span className="text-[19px] font-medium">{fmtRating(reviews.rating)}</span><I.Star className="w-4 h-4 text-star ml-1 mr-1.5" /></>}
+                <span className="text-[14px] font-medium">Avaliações do produto</span>
+                {showRating && <span className="text-[14px] ml-1.5">({fmtCount(reviews.total)})</span>}
+                <span className="ml-auto mr-1 text-[13px] text-[#757575]">Ver mais</span>
+                {chevron}
+              </Link>
+              {showRating && <RatingSource name={reviews.sourceName} url={reviews.sourceUrl} className="px-3 pb-3 -mt-1.5" />}
+              <div className="border-t border-line divide-y divide-line">
+                {reviews.items.slice(0, 4).map((r) => <ReviewItem key={r.id} r={r} />)}
               </div>
-              <I.Chevron className="w-3.5 h-3.5 text-ink-faint" />
-            </Link>
-
-            <div className="mt-3 flex items-center gap-2">
-              <div className="w-7 h-7 rounded-full bg-brand-light text-brand text-[12px] font-bold flex items-center justify-center uppercase">{first.user.slice(0, 1)}</div>
-              <span className="text-[13px] text-ink">{first.user}</span>
-              <span className="ml-auto text-[11px] text-ink-faint">{fmtDate(first.date)}</span>
-            </div>
-            <div className="text-[#f5c518] text-[14px] mt-1 tracking-tighter">{'★'.repeat(first.rating)}<span className="text-gray-300">{'★'.repeat(5 - first.rating)}</span></div>
-            {first.variation && <div className="text-[11px] text-ink-faint">Modelo: {first.variation}</div>}
-            <p className="text-[14px] text-ink mt-2 leading-snug">{first.text}</p>
-            {first.photos.length > 0 && (
-              <div className="mt-3 grid grid-cols-3 gap-2">
-                {first.photos.slice(0, 3).map((src, j) => (
-                  <div key={j} className="aspect-[3/4] bg-[#e9e9ec] rounded-lg overflow-hidden relative">
-                    <img src={src} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover" />
-                    {j === 2 && first.photos.length > 3 && (
-                      <span className="absolute right-1.5 bottom-1.5 bg-black/55 text-white text-[10px] px-1.5 py-0.5 rounded">+{first.photos.length - 3}</span>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-            <Link href={reviewsHref} className="text-center text-[13px] text-ink mt-3 flex items-center justify-center gap-1">
-              Ver todas as avaliações <I.Chevron className="w-3 h-3" />
-            </Link>
-          </section>
+            </section>
+          </>
         )}
 
         {/* Loja */}
-        <section className="px-3 py-4 border-t-8 border-[#f5f5f5] flex items-center gap-3">
-          <div className="w-12 h-12 rounded-full bg-brand text-white flex items-center justify-center text-[20px] font-extrabold shrink-0">{cfg.store.name.slice(0, 1)}</div>
+        {gap}
+        <section className="px-3 py-3.5 flex items-center gap-3">
+          <div className="w-12 h-12 rounded-full bg-brand text-white flex items-center justify-center text-[20px] font-bold shrink-0">{cfg.store.name.slice(0, 1)}</div>
           <div className="flex-1 min-w-0">
-            <div className="text-[14px] font-semibold text-ink truncate">{cfg.store.name}</div>
-            <div className="text-[12px] text-ink-soft">Loja oficial · {variants.length} modelos</div>
+            <div className="text-[15px] font-medium text-ink truncate">{cfg.store.name}</div>
+            <div className="text-[12px] text-[#757575] mt-0.5">Loja oficial · {variants.length} modelos</div>
           </div>
-          <Link href="/loja" className="border border-brand text-brand text-[13px] px-4 py-1 rounded shrink-0">Ver loja</Link>
+          <Link href="/loja" className="border border-brand text-brand text-[13px] px-4 py-1.5 rounded-[2px] shrink-0">Ver loja</Link>
         </section>
 
-        {/* Todos os modelos */}
-        <section className="py-4 border-t">
-          <div className="px-3 text-[15px] font-bold text-ink mb-3">Todos os modelos</div>
-          <div className="flex gap-2.5 overflow-x-auto no-scrollbar px-3">
-            {MODELS.map((m) => (
-              <Link href={m.href} key={m.sku} scroll className="shrink-0 w-[132px] border rounded-lg overflow-hidden bg-white">
-                <div className="aspect-[4/5] bg-[#f5f5f5] overflow-hidden">
-                  <img src={m.image} alt={m.name} loading="lazy" className="w-full h-full object-cover" />
-                </div>
-                <div className="p-2">
-                  <div className="text-[12px] font-semibold text-ink leading-tight">{m.name}</div>
-                  <div className="text-brand font-bold text-[14px] mt-1">{m.soldOut ? 'Esgotado' : brl(m.price)}</div>
-                  {!m.soldOut && <div className="text-[10px] text-ink-faint">{priceNote(p)}</div>}
-                </div>
-              </Link>
-            ))}
-          </div>
-        </section>
-
+        {gap}
         <Especificacao />
         <Descricao />
 
-        <div className="border-t"><ShopFooter /></div>
+        {/* Outros modelos */}
+        <section className="bg-[#f5f5f5] pb-2">
+          <h2 className="h-12 flex items-center justify-center gap-3 text-[14px] font-medium text-ink"><span className="w-12 h-px bg-[#9e9e9e]" />Você Também Pode Gostar<span className="w-12 h-px bg-[#9e9e9e]" /></h2>
+          <div className="px-1.5 grid grid-cols-2 gap-1.5">
+            {MODELS.filter((m) => m.sku !== (chosen ?? variants[0])?.sku).map((m) => <ProductCard key={m.sku} m={m} note={priceNote(p)} rating={showRating ? reviews.rating : undefined} source={reviews.sourceName} />)}
+          </div>
+          <ShopFooter />
+        </section>
       </main>
-      <BottomBar pricePix={p.pricePix} />
+      <BottomBar />
       <VariantSheet />
     </>
   );

@@ -12,6 +12,7 @@ export default async function HomePage() {
       rating={reviews.rating}
       total={reviews.total}
       sold={reviews.sold}
+      source={reviews.sourceName}
       review={r ? { user: r.user, text: r.text, variation: r.variation } : null}
       footer={<ShopFooter />}
     />

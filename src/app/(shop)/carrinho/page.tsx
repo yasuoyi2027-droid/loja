@@ -133,9 +133,9 @@ export default function CarrinhoPage() {
             <div className="p-3 flex items-center gap-2 text-brand text-[13px]">
               <I.Ticket className="w-5 h-5" /> Cupons aplicados · ver cupons <I.Chevron className="w-3 h-3 ml-auto" />
             </div>
-            {frete > 0 && (
+            {(frete > 0 || PRODUCT.freight.free) && (
               <div className="p-3 border-t flex items-center gap-2 text-[13px] text-ink">
-                <I.Truck className="w-4 h-4 text-emerald-600" /> Cupom de frete: {brl(frete)} de desconto na entrega <I.Chevron className="w-3 h-3 ml-auto text-ink-faint" />
+                <I.Truck className="w-4 h-4 text-emerald-600" /> {PRODUCT.freight.free ? 'Frete grátis com cupom' : `Cupom de frete: ${brl(frete)} de desconto na entrega`} <I.Chevron className="w-3 h-3 ml-auto text-ink-faint" />
               </div>
             )}
           </button>
@@ -149,7 +149,7 @@ export default function CarrinhoPage() {
             </label>
             <div className="ml-auto text-right mr-3">
               <div className="text-brand font-extrabold text-[18px] leading-tight">{brl(pix?.itemsTotal ?? 0)}</div>
-              <div className="text-[10px] text-ink-faint">{pix ? `${pixCheaper(PRODUCT) ? 'no Pix · ' : ''}frete no checkout` : 'Selecione um item'}</div>
+              <div className="text-[10px] text-ink-faint">{pix ? `${pixCheaper(PRODUCT) ? 'no Pix · ' : ''}${PRODUCT.freight.free ? 'frete grátis' : 'frete no checkout'}` : 'Selecione um item'}</div>
             </div>
             <button
               disabled={selItems.length === 0 || !!problem}

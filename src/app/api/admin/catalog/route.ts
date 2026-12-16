@@ -55,7 +55,7 @@ function clean(b: any, cur: Catalog): Catalog {
   const next: Catalog = {
     slug: cur.slug, title, priceFrom, pricePix, priceOthers, images, variants, coupons, specs,
     description: String(b.description ?? '').replace(/\r\n/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').trim().slice(0, 5000),
-    freight: { base: money(b.freight?.base, 'Frete'), extraPerUnit: money(b.freight?.extraPerUnit ?? 0, 'Acréscimo por unidade'), regions },
+    freight: { base: money(b.freight?.base, 'Frete'), extraPerUnit: money(b.freight?.extraPerUnit ?? 0, 'Acréscimo por unidade'), regions, free: b.freight?.free === undefined ? cur.freight.free : b.freight.free === true },
   };
   const gap = Math.round((priceOthers - pricePix) * 100) / 100;
   const cup = sumCoupons(next, 'produto');

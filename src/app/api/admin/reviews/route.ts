@@ -32,6 +32,13 @@ async function save(body: any) {
     data.rating = Math.round(rating * 10) / 10;
     data.total = total;
     data.sold = str(body.summary.sold, 12);
+    if (body.summary.sourceName !== undefined) {
+      const name = str(body.summary.sourceName, 40);
+      const url = str(body.summary.sourceUrl, 300);
+      if (url && !/^https:\/\/[^\s"'<>]+$/.test(url)) return bad('O link do anúncio precisa começar com https://.');
+      data.sourceName = name;
+      data.sourceUrl = name ? url : '';
+    }
   } else if (body.upsert) {
     const u = body.upsert;
     const rating = Number(u.rating);
@@ -50,7 +57,7 @@ async function save(body: any) {
     if (photos.some((p: string) => !/^(\/(?!\/)|https:\/\/)/.test(p))) return bad('Cada foto precisa ser um endereço https:// ou um caminho começando com /.');
     const review: Review = { id: str(u.id, 40) || crypto.randomBytes(6).toString('hex'), user, rating, variation: str(u.variation, 40), date, text, photos };
     const idx = data.items.findIndex((r) => r.id === review.id);
-    if (idx >= 0) data.items[idx] = review;
+    if (idx >= 0) data.items[idx] = { ...review, ...(data.items[idx].source ? { source: data.items[idx].source } : {}) };
     else data.items.push(review);
     data.items.sort((a, b) => b.date.localeCompare(a.date));
   } else if (body.remove) {

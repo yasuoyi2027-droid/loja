@@ -28,7 +28,7 @@ export type PricedOrder = {
 export function freightFor(c: Catalog, units: number, uf?: string) {
   const region = regionOf(uf);
   const full = r2(c.freight.base + c.freight.extraPerUnit * Math.max(0, units - 1) + (region ? c.freight.regions[region] : 0));
-  const coupon = Math.min(full, sumCoupons(c, 'frete'));
+  const coupon = c.freight.free ? full : Math.min(full, sumCoupons(c, 'frete'));
   return { full, coupon, final: r2(full - coupon) };
 }
 

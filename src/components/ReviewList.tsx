@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { fmtDate } from '@/lib/format';
 
-type Review = { id: string; user: string; rating: number; variation?: string; date: string; text: string; photos: string[] };
+type Review = { id: string; user: string; rating: number; variation?: string; date: string; text: string; photos: string[]; source?: string };
 type Filter = 'all' | 'photo' | 1 | 2 | 3 | 4 | 5;
 
 function Stars({ n }: { n: number }) {
@@ -53,6 +53,7 @@ export function ReviewList({ items }: { items: Review[] }) {
               <span className="ml-auto text-[11px] text-ink-faint">{fmtDate(r.date)}</span>
             </div>
             <div className="mt-1"><Stars n={r.rating} /></div>
+            {r.source && <div className="text-[11px] text-ink-faint">Avaliação feita no anúncio {r.source}</div>}
             {r.variation && <div className="text-[11px] text-ink-faint">Modelo: {r.variation}</div>}
             <p className="text-[14px] text-ink mt-2 leading-snug">{r.text}</p>
             {r.photos.length > 0 && (

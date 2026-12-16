@@ -8,6 +8,7 @@ export type Freight = {
   base: number; // frete cheio para 1 unidade
   extraPerUnit: number; // soma por unidade a partir da segunda
   regions: Record<Region, number>; // acréscimo por região do cliente
+  free: boolean; // cupom de frete cobre o valor inteiro: o cliente paga R$ 0,00
 };
 export type Catalog = {
   slug: string;
@@ -33,13 +34,16 @@ export const REGIONS: { id: Region; label: string; ufs: string[] }[] = [
 export const UFS = REGIONS.flatMap((r) => r.ufs);
 export const regionOf = (uf?: string): Region | null => REGIONS.find((r) => r.ufs.includes((uf || '').toUpperCase()))?.id ?? null;
 
+/** Fotos que saíram da loja (cortavam o espelho ou mostravam modelo que não é vendido). */
+export const RETIRED_IMAGES = ['/images/produto/g3.webp', '/images/produto/g4.webp', '/images/produto/g5.webp'];
+
 export const DEFAULT_CATALOG: Catalog = {
   slug: 'espelho-corpo-inteiro-170x70',
   title: 'Espelho AchadinhoShow Base Reta Corpo Inteiro 170x70 Com Suporte de Chão Moldura Alumínio Quarto Sala Decoração',
   priceFrom: 709.09,
   pricePix: 451.16,
   priceOthers: 499.9,
-  images: ['/images/produto/hero.webp', '/images/produto/g2.webp', '/images/produto/g3.webp', '/images/produto/g4.webp', '/images/produto/g5.webp'],
+  images: ['/images/produto/hero.webp', '/images/produto/g2.webp'], // a foto de cada modelo entra na galeria sozinha
   description: `Espelho Corpo Inteiro 170x70 — Design Exclusivo com Sofisticação para Seu Ambiente
 
 Transforme seu espaço com o Espelho Corpo Inteiro de 170cm, uma peça única que combina design contemporâneo, acabamento premium em alumínio e reflexo cristalino sem distorção. Ideal para quartos, salas, closets e corredores.
@@ -77,7 +81,7 @@ Garantia de 90 dias contra defeitos de fabricação.`,
     { code: 'EXTRA20', value: 20, desc: 'Cupom extra · válido no Pix', type: 'produto' },
     { code: 'FRETE40', value: 40, desc: 'Cupom de frete · todo o Brasil', type: 'frete' },
   ],
-  freight: { base: 125.06, extraPerUnit: 0, regions: { SE: 0, S: 0, CO: 0, NE: 0, N: 0 } },
+  freight: { base: 125.06, extraPerUnit: 0, regions: { SE: 0, S: 0, CO: 0, NE: 0, N: 0 }, free: true },
 };
 
 /** Modelos à venda (variações ativas), para vitrines e busca. */

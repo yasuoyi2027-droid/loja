@@ -1,5 +1,6 @@
 // Exemplos dos e-mails para o painel mostrar e enviar como teste. O cliente é fictício.
 import type { Catalog } from '@/data/products';
+import { freightFor } from './pricing';
 import type { Config, Order } from './db';
 import { mailCode, mailDelivered, mailMovement, mailNewSale, mailPaid, mailProgress, mailReceived, mailReminder, mailShipped, mailSupport, type Mail } from './email-templates';
 import type { OrderStatus, TrackingEvent } from './tracking';
@@ -15,7 +16,7 @@ export function sampleMail(kind: SampleKind, cfg: Config, c: Catalog, real?: { i
   const all = [ev(95, 'Pagamento confirmado'), ev(72, 'Objeto postado', 'São Paulo/SP'), ev(30, 'Em trânsito interestadual', 'Extrema/MG'), ev(5, 'Saída para entrega', 'Belo Horizonte/MG'), ev(1, 'Objeto entregue', 'Belo Horizonte/MG')];
   const order = (status: OrderStatus, events: number): Order => {
     const v = c.variants[0];
-    const freight = c.freight.base;
+    const freight = freightFor(c, 1).final;
     return {
       id: real?.id || 'AS0000000000', trackingCode: real?.trackingCode || 'RN0000000000', createdAt: ago(96), status, events: all.slice(0, events),
       customer: { name: 'Maria Exemplo', phone: '31999990000', email: 'maria@exemplo.com' },

@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { TopBar } from '@/components/TopBar';
+import { RatingSource } from '@/components/RatingSource';
 import { ReviewList } from '@/components/ReviewList';
 import { getCatalog, getReviews } from '@/lib/page-data';
 import { fmtCount, fmtRating } from '@/lib/format';
@@ -27,6 +28,7 @@ export default async function AvaliacoesPage({ params }: { params: Promise<{ slu
             <div>
               <div className="text-[#f5c518] tracking-tighter text-[16px] leading-none">{'★'.repeat(full)}<span className="text-gray-300">{'★'.repeat(5 - full)}</span></div>
               <div className="text-[12px] text-ink-soft mt-1">{fmtCount(reviews.total)} avaliações{reviews.sold ? ` · ${reviews.sold} vendidos` : ''}</div>
+              <RatingSource name={reviews.sourceName} url={reviews.sourceUrl} className="mt-1" />
             </div>
           </section>
         )}

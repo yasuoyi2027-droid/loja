@@ -1,9 +1,10 @@
 'use client';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, CreditCard, ExternalLink, ImagePlus, Images, Layers, ListChecks, LoaderCircle, MapPin, Package, Plus, QrCode, Tag, Ticket, Trash2, Truck, Type, X } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { ArrowLeft, ArrowRight, CreditCard, ExternalLink, Images, Layers, ListChecks, MapPin, Package, Plus, QrCode, Tag, Ticket, Trash2, Truck, Type, X } from 'lucide-react';
+import { PhotoInput } from '@/components/admin/PhotoInput';
 import { REGIONS, type Catalog, type Region } from '@/data/products';
 import { priceOrder } from '@/lib/pricing';
-import { api, Btn, Card, Field, Label, Loading, Notice, PageHeader, SaveBar, Switch, cx, inputCls, money, moneyInput, parseMoney, useToast } from '@/components/admin/ui';
+import { api, Btn, Card, Field, Label, Loading, Notice, PageHeader, SaveBar, Switch, Toggle, cx, inputCls, money, moneyInput, parseMoney, useToast } from '@/components/admin/ui';
 
 // Enquanto edita, os números ficam como texto (para aceitar vírgula); viram número ao salvar.
 type VariantDraft = { key: string; sku: string; name: string; image: string; stock: string; active: boolean; isNew?: boolean };
@@ -11,7 +12,7 @@ type CouponDraft = { key: string; code: string; value: string; desc: string; typ
 type Draft = {
   title: string; description: string; priceFrom: string; pricePix: string; priceOthers: string; images: string[];
   variants: VariantDraft[]; coupons: CouponDraft[]; specs: { key: string; k: string; v: string }[];
-  base: string; extraPerUnit: string; regions: Record<Region, string>;
+  free: boolean; base: string; extraPerUnit: string; regions: Record<Region, string>;
 };
 let n = 0;
 const uid = () => `k${++n}`;
@@ -21,7 +22,7 @@ const toDraft = (c: Catalog): Draft => ({
   variants: c.variants.map((v) => ({ ...v, key: uid(), stock: String(v.stock) })),
   coupons: c.coupons.map((x) => ({ ...x, key: uid(), value: moneyInput(x.value) })),
   specs: c.specs.map((s) => ({ ...s, key: uid() })),
-  base: moneyInput(c.freight.base), extraPerUnit: moneyInput(c.freight.extraPerUnit),
+  free: c.freight.free, base: moneyInput(c.freight.base), extraPerUnit: moneyInput(c.freight.extraPerUnit),
   regions: Object.fromEntries(REGIONS.map((r) => [r.id, moneyInput(c.freight.regions[r.id])])) as Record<Region, string>,
 });
 const toCatalog = (d: Draft, slug: string): Catalog => ({
@@ -29,7 +30,7 @@ const toCatalog = (d: Draft, slug: string): Catalog => ({
   variants: d.variants.map((v) => ({ sku: v.sku.trim().toUpperCase(), name: v.name.trim(), image: v.image, stock: v.stock.trim() === '' ? NaN : Number(v.stock), active: v.active })),
   coupons: d.coupons.map((c) => ({ code: c.code, value: parseMoney(c.value), desc: c.desc, type: c.type })),
   specs: d.specs.map(({ k, v }) => ({ k, v })),
-  freight: { base: parseMoney(d.base), extraPerUnit: parseMoney(d.extraPerUnit), regions: Object.fromEntries(REGIONS.map((r) => [r.id, parseMoney(d.regions[r.id])])) as Record<Region, number> },
+  freight: { free: d.free, base: parseMoney(d.base), extraPerUnit: parseMoney(d.extraPerUnit), regions: Object.fromEntries(REGIONS.map((r) => [r.id, parseMoney(d.regions[r.id])])) as Record<Region, number> },
 });
 
 export default function ProdutosPage() {
@@ -134,6 +135,7 @@ export default function ProdutosPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start mt-4">
         <Card title="Frete" desc="Valor de 1 unidade, com acréscimos opcionais." icon={Truck}>
+          <div className="-mt-3 mb-3 border-b border-slate-100"><Toggle icon={Ticket} label="Frete grátis com cupom" desc="O cupom cobre o frete inteiro: a loja mostra o valor abaixo riscado e o cliente paga R$ 0,00." checked={d.free} onChange={(free) => set({ free })} /></div>
           <div className="grid grid-cols-2 gap-4">
             <Field icon={Truck} label="Frete base (R$)" value={d.base} onChange={(v) => set({ base: v })} inputMode="decimal" hint="Antes do cupom de frete." />
             <Field icon={Plus} label="Por unidade a mais (R$)" value={d.extraPerUnit} onChange={(v) => set({ extraPerUnit: v })} inputMode="decimal" hint="A partir da 2ª." />
@@ -202,53 +204,5 @@ export default function ProdutosPage() {
       <SaveBar dirty={dirty} saving={saving} onSave={onSave} onDiscard={() => apply(saved)} />
       {toast.node}
     </div>
-  );
-}
-
-/** A Vercel recusa envios acima de 4,5 MB: foto grande é reduzida aqui no navegador antes de subir. */
-async function fitUpload(file: File): Promise<Blob> {
-  if (file.size <= 3_500_000) return file;
-  const img = await createImageBitmap(file);
-  const k = Math.min(1, 2000 / Math.max(img.width, img.height));
-  const c = document.createElement('canvas');
-  c.width = Math.round(img.width * k);
-  c.height = Math.round(img.height * k);
-  const x = c.getContext('2d')!;
-  x.fillStyle = '#fff';
-  x.fillRect(0, 0, c.width, c.height);
-  x.drawImage(img, 0, 0, c.width, c.height);
-  const out = await new Promise<Blob | null>((ok) => c.toBlob(ok, 'image/jpeg', 0.9));
-  return out ? new File([out], 'foto.jpg', { type: 'image/jpeg' }) : file;
-}
-
-function PhotoInput({ src, label, big, onDone, onError }: { src?: string; label: string; big?: boolean; onDone: (url: string) => void; onError: (m: string) => void }) {
-  const ref = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState(false);
-  async function send(file?: File) {
-    if (!file) return;
-    setBusy(true);
-    try {
-      const body = new FormData();
-      body.append('file', await fitUpload(file));
-      const res = await fetch('/api/admin/upload', { method: 'POST', body });
-      if (res.status === 401) { window.location.href = '/admin/login'; return; }
-      const j = await res.json();
-      if (j.ok) onDone(j.url); else onError(j.error || 'Não foi possível enviar a foto.');
-    } catch { onError('Não foi possível enviar a foto.'); }
-    setBusy(false);
-    if (ref.current) ref.current.value = '';
-  }
-  return (
-    <>
-      <input ref={ref} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" aria-label={label} onChange={(e) => send(e.target.files?.[0])} />
-      <button type="button" onClick={() => ref.current?.click()} disabled={busy} title={label} aria-label={label}
-        className={cx('relative shrink-0 rounded-xl overflow-hidden border border-slate-200 bg-slate-50 flex items-center justify-center text-slate-500 hover:border-brand hover:text-brand group', big ? 'w-[112px] h-[112px] border-dashed border-slate-300' : 'w-12 h-14')}>
-        {src && !big && (
-           
-          <img src={src} alt="" className="absolute inset-0 w-full h-full object-cover group-hover:opacity-40" />
-        )}
-        {busy ? <LoaderCircle className="relative w-5 h-5 animate-spin" /> : big ? <span className="text-center text-[12.5px] font-medium"><ImagePlus className="w-6 h-6 mx-auto mb-1" />Adicionar</span> : <ImagePlus className={cx('relative w-5 h-5', src && 'opacity-0 group-hover:opacity-100')} />}
-      </button>
-    </>
   );
 }

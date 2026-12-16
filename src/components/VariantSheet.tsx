@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useCatalog } from './ShopContext';
 import { useCart, useUi } from '@/lib/store';
+import { Price } from './Price';
 import { brl } from '@/lib/pricing';
 import { track } from '@/lib/pixel';
 import { I } from './icons';
@@ -60,8 +61,7 @@ export function VariantSheet() {
             <img src={variant.image} alt={variant.name} className="w-full h-full object-cover" />
           </div>
           <div className="flex-1 pt-1">
-            <div className="text-[24px] font-extrabold text-brand leading-none">{brl(PRODUCT.pricePix)}</div>
-            <div className="text-[12px] text-ink-soft mt-1">{priceNote(PRODUCT)}</div>
+            <Price value={PRODUCT.pricePix} size={24} note={priceNote(PRODUCT)} />
             {pixCheaper(PRODUCT) && (
               <div className="text-[11px] text-ink-faint mt-1 leading-tight">ou {brl(PRODUCT.priceOthers)} em outros métodos de pagamento</div>
             )}
@@ -77,20 +77,20 @@ export function VariantSheet() {
 
         {/* Variants */}
         <div className="px-3 pt-3 pb-3">
-          <div className="text-[13px] font-semibold text-ink mb-2.5">MODELO / COR</div>
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="text-[14px] text-ink mb-2.5">MODELO / COR</div>
+          <div className="flex flex-wrap gap-2.5">
             {PRODUCT.variants.map((v) => {
               const active = sku === v.sku;
               return (
                 <button
                   key={v.sku}
                   onClick={() => setSku(v.sku)}
-                  className={`flex items-center gap-2 border rounded-md pr-2 py-1 text-left text-[13px] overflow-hidden ${active ? 'border-brand text-brand bg-white' : 'border-transparent bg-[#f5f5f5] text-ink'} ${v.stock <= 0 ? 'opacity-50' : ''}`}
+                  className={`flex items-center gap-2 border rounded-[4px] p-1 pr-2.5 text-left text-[13px] ${active ? 'border-brand text-brand bg-white' : 'border-transparent bg-[#f5f5f5] text-ink'} ${v.stock <= 0 ? 'opacity-50' : ''}`}
                 >
-                  <div className="w-11 h-12 shrink-0 bg-[#f5f5f5] overflow-hidden">
+                  <div className="w-10 h-10 shrink-0 rounded-[3px] bg-[#f5f5f5] overflow-hidden">
                     <img src={v.image} alt="" className="w-full h-full object-cover" />
                   </div>
-                  <span className="font-medium leading-tight">{v.name}{v.stock <= 0 && <span className="block text-[11px] font-normal">Esgotado</span>}</span>
+                  <span className="leading-tight">{v.name}{v.stock <= 0 && <span className="block text-[11px] font-normal">Esgotado</span>}</span>
                 </button>
               );
             })}
@@ -108,13 +108,13 @@ export function VariantSheet() {
         </div>
 
         <div className="px-3 pb-24 pt-1 text-[12px] text-ink-faint leading-snug">
-          Máximo de 10 unidades por modelo. Total no Pix: <span className="text-ink font-semibold">{brl(PRODUCT.pricePix * amount)}</span> + frete.
+          Máximo de 10 unidades por modelo. Total no Pix: <span className="text-ink font-semibold">{brl(PRODUCT.pricePix * amount)}</span>{PRODUCT.freight.free ? ', com frete grátis.' : ' + frete.'}
         </div>
 
         {/* CTA */}
         <div className="fixed left-0 right-0 bottom-0 max-w-[480px] mx-auto bg-white p-2 border-t grid grid-cols-2 gap-2">
-          <button onClick={() => addToCart('cart')} disabled={soldOut} className="disabled:opacity-40 border border-brand text-brand font-bold py-3 rounded">Adicionar ao Carrinho</button>
-          <button onClick={() => addToCart('checkout')} disabled={soldOut} className="disabled:opacity-40 bg-brand text-white font-bold py-3 rounded">{soldOut ? 'Esgotado' : 'Comprar agora'}</button>
+          <button onClick={() => addToCart('cart')} disabled={soldOut} className="disabled:opacity-40 border border-shop text-shop text-[14px] font-medium py-3 rounded-[3px]">Adicionar ao Carrinho</button>
+          <button onClick={() => addToCart('checkout')} disabled={soldOut} className="disabled:opacity-40 bg-brand text-white text-[14px] font-medium py-3 rounded-[3px]">{soldOut ? 'Esgotado' : 'Compre agora'}</button>
         </div>
       </div>
     </div>

@@ -3,6 +3,7 @@ import { ShopLink as Link } from '@/components/ShopLink';
 import { useState } from 'react';
 import { modelsOf, pixCheaper, priceNote, sumCoupons } from '@/data/products';
 import { brl } from '@/lib/pricing';
+import { Price } from './Price';
 import { splitCampaign } from './CampaignStrip';
 import { useShop } from '@/components/ShopContext';
 import { fmtCount, fmtRating } from '@/lib/format';
@@ -13,7 +14,7 @@ import { I } from '@/components/icons';
 
 type HomeReview = { user: string; text: string; variation?: string };
 
-export function HomeClient({ rating, total, sold, review, footer }: { rating: number; total: number; sold: string; review: HomeReview | null; footer: React.ReactNode }) {
+export function HomeClient({ rating, total, sold, source, review, footer }: { rating: number; total: number; sold: string; source: string; review: HomeReview | null; footer: React.ReactNode }) {
   const { catalog: PRODUCT, campaign, carrierName, maxDays } = useShop();
   const MODELS = modelsOf(PRODUCT);
   const cupom = PRODUCT.coupons.length > 0;
@@ -61,7 +62,7 @@ export function HomeClient({ rating, total, sold, review, footer }: { rating: nu
         {/* Benefícios */}
         <section className="mx-3 bg-white rounded-xl grid grid-cols-3 divide-x divide-gray-100 text-center py-2.5">
           {[
-            { Icon: I.Truck, t: sumCoupons(PRODUCT, 'frete') > 0 ? 'Frete com desconto' : 'Entrega em todo o Brasil', c: 'text-emerald-600' },
+            { Icon: I.Truck, t: PRODUCT.freight.free ? 'Frete grátis' : sumCoupons(PRODUCT, 'frete') > 0 ? 'Frete com desconto' : 'Entrega em todo o Brasil', c: 'text-emerald-600' },
             cupom ? { Icon: I.Ticket, t: 'Cupom já aplicado', c: 'text-brand' } : { Icon: I.Pix, t: 'Pagamento no Pix', c: '' },
             { Icon: I.Shield, t: '7 dias para devolver', c: 'text-sky-600' },
           ].map(({ Icon, t, c }) => (
@@ -95,7 +96,7 @@ export function HomeClient({ rating, total, sold, review, footer }: { rating: nu
         {/* Oferta */}
         <section className="mx-3 mt-2.5 bg-white rounded-xl overflow-hidden">
           <div className="flex items-center gap-1.5 px-3 pt-3">
-            <h2 className="font-extrabold text-[15px] text-ink">{campTitle || 'Oferta em destaque'}{campExtra && <span className="font-normal text-ink-soft"> {campExtra}</span>}</h2>
+            <h2 className="font-bold text-[15px] text-ink">{campTitle || 'Oferta em destaque'}{campExtra && <span className="font-normal text-ink-soft"> {campExtra}</span>}</h2>
             <Link href={productHref} className="ml-auto text-[12px] text-ink-soft flex items-center gap-0.5">Ver detalhes <I.Chevron className="w-3 h-3" /></Link>
           </div>
           <Link href={productHref} className="flex gap-3 p-3">
@@ -115,9 +116,10 @@ export function HomeClient({ rating, total, sold, review, footer }: { rating: nu
                   {sold && <span>{sold} vendidos</span>}
                 </div>
               )}
+              {(showRating || sold) && source && <div className="text-[11px] text-ink-faint">no anúncio {source}</div>}
               <div className="mt-auto">
                 <div className="flex items-baseline gap-1.5">
-                  <span className="text-brand font-extrabold text-[20px] leading-none">{brl(PRODUCT.pricePix)}</span>
+                  <Price value={PRODUCT.pricePix} size={21} />
                   <span className="text-[11px] text-ink-faint line-through">{brl(PRODUCT.priceFrom)}</span>
                 </div>
                 <div className="text-[11px] text-ink-soft mt-0.5">{priceNote(PRODUCT)}{pixCheaper(PRODUCT) && <> · ou {brl(PRODUCT.priceOthers)} no cartão</>}</div>
@@ -138,7 +140,7 @@ export function HomeClient({ rating, total, sold, review, footer }: { rating: nu
           <div className="mt-2.5 flex gap-2.5 overflow-x-auto no-scrollbar px-3">
             {PRODUCT.variants.map((v) => (
               <Link key={v.sku} href={`${productHref}?v=${v.sku}`} className="w-[104px] shrink-0">
-                <div className="w-[104px] h-[130px] rounded-lg overflow-hidden bg-[#f5f5f5]">
+                <div className="w-[104px] h-[104px] rounded-lg overflow-hidden bg-[#f5f5f5]">
                   <img src={v.image} alt={v.name} loading="lazy" className="w-full h-full object-cover" />
                 </div>
                 <div className="text-[11px] font-semibold text-ink mt-1.5 leading-tight">{v.name}</div>
@@ -166,7 +168,7 @@ export function HomeClient({ rating, total, sold, review, footer }: { rating: nu
               )}
               <div className="flex-1 min-w-0">
                 <p className="text-[12.5px] text-ink leading-snug line-clamp-3">“{review.text}”</p>
-                <div className="text-[11px] text-ink-faint mt-1">{review.user}{review.variation ? ` · ${review.variation}` : ''}</div>
+                <div className="text-[11px] text-ink-faint mt-1">{review.user}{review.variation ? ` · ${review.variation}` : ''}{source && ` · ${source}`}</div>
               </div>
             </div>
           </Link>

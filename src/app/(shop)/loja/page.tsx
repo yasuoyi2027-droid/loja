@@ -2,6 +2,7 @@ import { TopBar } from '@/components/TopBar';
 import { modelsOf, pixCheaper, priceNote } from '@/data/products';
 import { ShopFooter } from '@/components/ShopFooter';
 import { campaign } from '@/lib/site';
+import { ProductCard } from '@/components/ProductCard';
 import { getConfig, getCatalog, getReviews } from '@/lib/page-data';
 import { brl, fmtCount, fmtRating } from '@/lib/format';
 import Link from 'next/link';
@@ -35,7 +36,7 @@ export default async function LojaPage({ searchParams }: { searchParams: Promise
             </div>
           </div>
           <div className="grid grid-cols-3 text-center mt-4 text-[13px]">
-            <div><div className="font-bold">{showRating ? fmtRating(reviews.rating) : '—'}</div><div className="text-[11px] text-white/70">{showRating ? `${fmtCount(reviews.total)} avaliações` : 'Avaliações'}</div></div>
+            <div><div className="font-bold">{showRating ? fmtRating(reviews.rating) : '—'}</div><div className="text-[11px] text-white/70">{showRating ? `${fmtCount(reviews.total)} avaliações` : 'Avaliações'}{showRating && reviews.sourceName && <span className="block">{reviews.sourceName}</span>}</div></div>
             <div className="border-x border-white/20"><div className="font-bold">{MODELS.length}</div><div className="text-[11px] text-white/70">Modelos</div></div>
             <div><div className="font-bold">{brl(PRODUCT.pricePix)}</div><div className="text-[11px] text-white/70">{pixCheaper(PRODUCT) ? 'no Pix' : 'à vista'}</div></div>
           </div>
@@ -51,20 +52,8 @@ export default async function LojaPage({ searchParams }: { searchParams: Promise
             <Link href="/loja" className="block mt-3 text-brand font-bold">Ver todos os produtos</Link>
           </div>
         )}
-        <section className="px-3 grid grid-cols-2 gap-2">
-          {all.map((m) => (
-            <Link href={m.href} key={m.sku} className="bg-white rounded-lg overflow-hidden">
-              <div className="aspect-[4/5] bg-[#f5f5f5] overflow-hidden"><img src={m.image} alt={m.name} loading="lazy" className="w-full h-full object-cover" /></div>
-              <div className="p-2">
-                <div className="text-[12px] text-ink leading-tight line-clamp-2 min-h-[30px]">{m.title}</div>
-                <div className="flex items-baseline gap-1.5 mt-1">
-                  <span className="text-brand font-extrabold text-[15px]">{m.soldOut ? 'Esgotado' : brl(m.price)}</span>
-                  <span className="text-[10px] text-ink-faint line-through">{brl(m.priceFrom)}</span>
-                </div>
-                {!m.soldOut && <div className="text-[10px] text-ink-faint mt-0.5">{priceNote(PRODUCT)}</div>}
-              </div>
-            </Link>
-          ))}
+        <section className="px-1.5 grid grid-cols-2 gap-1.5">
+          {all.map((m) => <ProductCard key={m.sku} m={m} note={priceNote(PRODUCT)} rating={showRating ? reviews.rating : undefined} source={reviews.sourceName} />)}
         </section>
         <ShopFooter />
       </main>

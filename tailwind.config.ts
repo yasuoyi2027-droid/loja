@@ -11,6 +11,9 @@ export default {
           light: '#FFF4F0',
           bar: '#F53D2D',
         },
+        shop: '#26AA99', // verde dos botões e do frete
+        star: '#FFB21D',
+        line: '#ebebeb',
         ink: { DEFAULT: '#222', soft: '#666', faint: '#999' },
         // identidade do site da transportadora (separada da loja)
         rn: { DEFAULT: '#1257e0', dark: '#0c44b5', navy: '#071a35', deep: '#0b2752', light: '#edf3ff' },

@@ -4,47 +4,43 @@ import { I } from './icons';
 import { useCatalog } from './ShopContext';
 
 export function Especificacao() {
-  const PRODUCT = useCatalog();
+  const { specs } = useCatalog();
   const [open, setOpen] = useState(false);
+  if (!specs.length) return null;
   return (
-    <section className="border-t">
-      <button onClick={() => setOpen((v) => !v)} className="w-full px-3 py-3.5 flex items-center justify-between text-[14px] text-ink">
-        <span className="font-medium">Especificação</span>
-        <I.Chevron className={`w-3.5 h-3.5 text-ink-faint transition-transform ${open ? 'rotate-90' : ''}`} />
+    <section>
+      <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="w-full px-3 h-12 flex items-center gap-4 text-ink">
+        <span className="text-[14px] font-medium">Especificação</span>
+        <span className="ml-auto min-w-0 truncate text-[14px]">{open ? '' : specs.map((s) => s.k).join(', ')}</span>
+        <I.Chevron className={`w-3.5 h-3.5 shrink-0 text-[#bdbdbd] transition-transform ${open ? 'rotate-90' : ''}`} />
       </button>
       {open && (
-        <div className="px-3 pb-4">
-          <table className="w-full text-[13px]">
-            <tbody>
-              {PRODUCT.specs.map((s, i) => (
-                <tr key={i} className="align-top">
-                  <td className="py-1.5 text-ink-faint w-[42%] pr-3">{s.k}</td>
-                  <td className="py-1.5 text-ink">{s.v}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <dl className="px-3 pb-3 text-[14px] leading-5">
+          {specs.map((s, i) => (
+            <div key={i} className="flex gap-3 py-1.5">
+              <dt className="w-[42%] shrink-0 text-[#757575]">{s.k}</dt>
+              <dd className="text-ink">{s.v}</dd>
+            </div>
+          ))}
+        </dl>
       )}
     </section>
   );
 }
 
 export function Descricao() {
-  const PRODUCT = useCatalog();
+  const { description } = useCatalog();
   const [open, setOpen] = useState(false);
+  if (!description) return null;
   return (
-    <section className="px-3 py-4 border-t">
-      <div className="text-[14px] font-bold">Descrição</div>
-      <p className={`text-[13px] text-ink mt-2 whitespace-pre-line leading-relaxed ${open ? '' : 'line-clamp-[6]'}`}>
-        {PRODUCT.description}
-      </p>
-      <button
-        onClick={() => setOpen((v) => !v)}
-        className="w-full text-center text-[14px] text-ink-soft mt-3 flex items-center justify-center gap-1 border-t pt-3"
-      >
+    <section className="border-t border-line">
+      <div className="px-3 pt-3.5 pb-4">
+        <h2 className="text-[14px] font-medium text-ink">Descrição</h2>
+        <p className={`text-[14px] text-[#555] mt-2.5 whitespace-pre-line leading-[22px] ${open ? '' : 'line-clamp-5'}`}>{description}</p>
+      </div>
+      <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="w-full h-12 border-t border-line text-[14px] text-ink flex items-center justify-center gap-2">
         {open ? 'Ver Menos' : 'Ver Mais'}
-        <I.Chevron className={`w-3.5 h-3.5 transition-transform ${open ? '-rotate-90' : 'rotate-90'}`} />
+        <I.Chevron className={`w-3 h-3 text-[#9e9e9e] ${open ? '-rotate-90' : 'rotate-90'}`} />
       </button>
     </section>
   );

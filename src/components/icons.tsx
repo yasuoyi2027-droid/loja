@@ -1,4 +1,19 @@
 export const I = {
+  Bubbles: (p: any) => (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M10 3.5c4.3 0 7.5 2.7 7.5 6.3s-3.2 6.3-7.5 6.3c-.9 0-1.8-.1-2.6-.4L3.6 17l.9-3C3.200 12.900 2.500 11.500 2.500 9.800 2.500 6.200 5.700 3.500 10 3.500z"/><path d="M19.300 9.500c1.400.9 2.200 2.200 2.200 3.800 0 1.400-.6 2.600-1.700 3.500l.7 2.700-3.200-1.300c-.6.2-1.300.3-2.100.3-1.600 0-3-.5-4-1.300"/><path d="M6.800 9.800h.01M10 9.800h.01M13.200 9.800h.01" strokeWidth={2}/></svg>
+  ),
+  CartAdd: (p: any) => (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M2.500 4h2.800l3 12h10.400l2.800-9.500H6"/><path d="M13.500 9v4.600M11.200 11.300h4.600"/><circle cx="9.500" cy="19.700" r="1"/><circle cx="17.500" cy="19.700" r="1"/></svg>
+  ),
+  Forward: (p: any) => (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M13.500 5.500 21 12l-7.500 6.500v-4C8.800 14.300 5.600 15.600 3 19c.6-5.600 4-9.300 10.500-9.800z"/></svg>
+  ),
+  Heart: (p: any) => (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M12 20.500 4 12.600a5 5 0 0 1 7.100-7.100l.9.9.9-.9a5 5 0 0 1 7.100 7.100z"/></svg>
+  ),
+  Top: (p: any) => (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.800} strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M5 4h14M12 20V8.500M6.500 14 12 8.500l5.500 5.500"/></svg>
+  ),
   Back: (p: any) => (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
   ),
