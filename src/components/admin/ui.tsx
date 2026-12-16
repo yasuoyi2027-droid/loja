@@ -41,7 +41,7 @@ export function PageHeader({ title, desc, icon: Ico, children }: { title: string
         <h1 className="text-[22px] font-bold tracking-tight text-slate-900 leading-tight">{title}</h1>
         {desc && <p className="text-[13.5px] text-slate-500 mt-1 max-w-2xl leading-relaxed">{desc}</p>}
       </div>
-      {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
+      {children && <div className="flex flex-wrap max-w-full items-center gap-2">{children}</div>}
     </div>
   );
 }

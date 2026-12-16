@@ -15,44 +15,52 @@ export type DashOrder = {
 };
 export type CheckItem = { ok: boolean; label: string; todo: string; href: string };
 
-type Period = '7' | '30' | '90';
-const DAY = 86_400_000;
+type Period = 'today' | 'yesterday' | '7' | '30' | '90';
+const HOUR = 3_600_000, DAY = 24 * HOUR;
+const TZ = 'America/Sao_Paulo'; // o servidor roda em outro fuso: sem isto o "hoje" dele viraria às 21h
 const PAID: OrderStatus[] = ['paid', 'shipped', 'delivered'];
 const BAR = '#257de0';
 
-const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-const dayLabel = (t: number) => new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+const startOfDay = (d: Date) => Date.parse(`${d.toLocaleDateString('sv-SE', { timeZone: TZ })}T00:00:00-03:00`);
+const dayLabel = (t: number) => new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: TZ });
 const dayLong = (t: number) => {
-  const d = new Date(t).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short' });
+  const d = new Date(t).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short', timeZone: TZ });
   return d.charAt(0).toUpperCase() + d.slice(1);
 };
+const hourOf = (t: number) => Number(new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', hourCycle: 'h23', timeZone: TZ }).slice(0, 2));
 const pct = (a: number, b: number) => (b > 0 ? ((a - b) / b) * 100 : null);
 
 export function Dashboard({ orders, checklist, funnels, since }: { orders: DashOrder[]; checklist: CheckItem[]; funnels: Record<Period, FunnelData>; since: string | null }) {
-  const [period, setPeriod] = useState<Period>('7');
-  const days = Number(period);
+  const [period, setPeriod] = useState<Period>('today');
+  const oneDay = period === 'today' || period === 'yesterday';
+  const days = oneDay ? 1 : Number(period);
+  const when = period === 'today' ? 'hoje' : period === 'yesterday' ? 'ontem' : `nos últimos ${days} dias`;
 
   const m = useMemo(() => {
-    const today = startOfDay(new Date());
-    const from = today - (days - 1) * DAY;
+    const now = new Date();
+    const today = startOfDay(now);
+    const end = period === 'yesterday' ? today : today + DAY;
+    const from = end - days * DAY;
     const prevFrom = from - days * DAY;
+    // hoje ainda não acabou: compara com ontem até esta mesma hora, e não com o dia inteiro
+    const prevEnd = period === 'today' ? now.getTime() - DAY : from;
     const paidTime = (o: DashOrder) => new Date(o.paidAt || o.createdAt).getTime();
     const inRange = (t: number, a: number, b: number) => t >= a && t < b;
-    const end = today + DAY;
 
     const created = orders.filter((o) => inRange(new Date(o.createdAt).getTime(), from, end));
-    const createdPrev = orders.filter((o) => inRange(new Date(o.createdAt).getTime(), prevFrom, from));
+    const createdPrev = orders.filter((o) => inRange(new Date(o.createdAt).getTime(), prevFrom, prevEnd));
     const paid = orders.filter((o) => PAID.includes(o.status) && inRange(paidTime(o), from, end));
-    const paidPrev = orders.filter((o) => PAID.includes(o.status) && inRange(paidTime(o), prevFrom, from));
+    const paidPrev = orders.filter((o) => PAID.includes(o.status) && inRange(paidTime(o), prevFrom, prevEnd));
     const sum = (l: DashOrder[]) => l.reduce((s, o) => s + o.total, 0);
 
     const revenue = sum(paid);
     const revenuePrev = sum(paidPrev);
     const createdPaid = created.filter((o) => PAID.includes(o.status)).length;
 
-    const series = Array.from({ length: days }, (_, i) => {
-      const t = from + i * DAY;
-      const list = paid.filter((o) => inRange(paidTime(o), t, t + DAY));
+    const step = oneDay ? HOUR : DAY;
+    const series = Array.from({ length: oneDay ? 24 : days }, (_, i) => {
+      const t = from + i * step;
+      const list = paid.filter((o) => inRange(paidTime(o), t, t + step));
       return { t, value: sum(list), count: list.length };
     });
 
@@ -64,7 +72,7 @@ export function Dashboard({ orders, checklist, funnels, since }: { orders: DashO
       payRate: created.length ? (createdPaid / created.length) * 100 : null,
       series,
     };
-  }, [orders, days]);
+  }, [orders, period, days, oneDay]);
 
   const byStatus = ORDER_STATUSES.map((s) => {
     const list = orders.filter((o) => o.status === s);
@@ -83,12 +91,12 @@ export function Dashboard({ orders, checklist, funnels, since }: { orders: DashO
 
   const done = checklist.filter((c) => c.ok).length;
   const recent = orders.slice(0, 6);
-  const periodLabel = `últimos ${days} dias`;
+  const periodLabel = oneDay ? when : `últimos ${days} dias`;
 
   return (
     <div>
-      <PageHeader title="Visão geral" desc={`${orders.length} ${orders.length === 1 ? 'pedido' : 'pedidos'} desde o início · ${new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}`}>
-        <Segmented value={period} onChange={setPeriod} options={[{ value: '7', label: '7 dias' }, { value: '30', label: '30 dias' }, { value: '90', label: '90 dias' }]} />
+      <PageHeader title="Visão geral" desc={`${orders.length} ${orders.length === 1 ? 'pedido' : 'pedidos'} desde o início · ${new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: TZ })}`}>
+        <Segmented value={period} onChange={setPeriod} options={[{ value: 'today', label: 'Hoje' }, { value: 'yesterday', label: 'Ontem' }, { value: '7', label: '7 dias' }, { value: '30', label: '30 dias' }, { value: '90', label: '90 dias' }]} />
       </PageHeader>
 
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
@@ -98,10 +106,10 @@ export function Dashboard({ orders, checklist, funnels, since }: { orders: DashO
         <Stat icon={Percent} tone="amber" label="Taxa de pagamento" value={m.payRate === null ? '—' : `${m.payRate.toFixed(0)}%`} sub={m.payRate === null ? 'sem pedidos no período' : 'dos pedidos feitos foram pagos'} />
       </div>
 
-      <div className="mt-4"><Funnel data={funnels[period]} days={days} since={since} /></div>
+      <div className="mt-4"><Funnel data={funnels[period]} when={when} since={since} /></div>
 
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] gap-4 mt-4">
-        <RevenueChart series={m.series} total={m.revenue} periodLabel={periodLabel} />
+        <RevenueChart series={m.series} total={m.revenue} when={when} hourly={oneDay} />
 
         <Card title="Pedidos por status" desc="Todos os pedidos da loja." icon={ListChecks}>
           <div className="space-y-3.5">
@@ -156,7 +164,7 @@ export function Dashboard({ orders, checklist, funnels, since }: { orders: DashO
                       <div className="text-[14px] font-medium text-slate-900 truncate">{o.name}</div>
                       <div className="text-[12px] text-slate-500 truncate flex items-center gap-1.5">
                         {o.method === 'pix' ? <QrCode className="w-3.5 h-3.5 shrink-0" /> : <CreditCard className="w-3.5 h-3.5 shrink-0" />}
-                        {o.method === 'pix' ? 'Pix' : 'Cartão'} · {new Date(o.createdAt).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                        {o.method === 'pix' ? 'Pix' : 'Cartão'} · {new Date(o.createdAt).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: TZ })}
                         <span className="hidden sm:inline font-mono text-slate-400">· {o.id}</span>
                       </div>
                     </div>
@@ -210,8 +218,11 @@ function Ring({ value, total }: { value: number; total: number }) {
   );
 }
 
-/** Colunas de receita confirmada por dia, com leitura ao passar o mouse e visão em tabela. */
-function RevenueChart({ series, total, periodLabel }: { series: { t: number; value: number; count: number }[]; total: number; periodLabel: string }) {
+/** Colunas de receita confirmada por dia, ou por hora quando o período é um dia só, com leitura ao passar o mouse e visão em tabela. */
+function RevenueChart({ series, total, when, hourly }: { series: { t: number; value: number; count: number }[]; total: number; when: string; hourly: boolean }) {
+  const title = `Receita confirmada por ${hourly ? 'hora' : 'dia'}`;
+  const axis = (t: number) => (hourly ? `${hourOf(t)}h` : dayLabel(t));
+  const long = (t: number) => (hourly ? `Das ${hourOf(t)}h às ${hourOf(t) + 1}h` : dayLong(t));
   const [hover, setHover] = useState<number | null>(null);
   const [table, setTable] = useState(false);
 
@@ -249,8 +260,8 @@ function RevenueChart({ series, total, periodLabel }: { series: { t: number; val
       <header className="flex items-start gap-3 px-5 pt-5">
         <span className="w-9 h-9 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center shrink-0"><ChartNoAxesColumn className="w-[18px] h-[18px]" /></span>
         <div className="flex-1 min-w-0">
-          <h2 className="text-[15px] font-semibold text-slate-900">Receita confirmada por dia</h2>
-          <p className="text-[13px] text-slate-500 mt-0.5">{money(total)} nos {periodLabel} · só pedidos pagos</p>
+          <h2 className="text-[15px] font-semibold text-slate-900">{title}</h2>
+          <p className="text-[13px] text-slate-500 mt-0.5">{money(total)} {when} · só pedidos pagos</p>
         </div>
         <button onClick={() => setTable((v) => !v)} aria-pressed={table} className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-slate-300 bg-white text-[13px] font-semibold text-slate-700 shadow-sm hover:bg-slate-50">
           {table ? <ChartNoAxesColumn className="w-3.5 h-3.5" /> : <Table2 className="w-3.5 h-3.5" />}
@@ -263,25 +274,26 @@ function RevenueChart({ series, total, periodLabel }: { series: { t: number; val
           <table className="w-full text-[13px]">
             <thead>
               <tr className="text-left text-slate-500 border-b border-slate-200">
-                <th className="py-2 font-medium">Dia</th>
+                <th className="py-2 font-medium">{hourly ? 'Hora' : 'Dia'}</th>
                 <th className="py-2 font-medium text-right">Pagamentos</th>
                 <th className="py-2 font-medium text-right">Receita</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {[...series].reverse().map((s) => (
+              {(hourly ? series.filter((s) => s.count > 0) : [...series].reverse()).map((s) => (
                 <tr key={s.t}>
-                  <td className="py-2 text-slate-700">{dayLong(s.t)}</td>
+                  <td className="py-2 text-slate-700">{long(s.t)}</td>
                   <td className="py-2 text-right tabular-nums text-slate-700">{s.count}</td>
                   <td className="py-2 text-right tabular-nums font-medium text-slate-900">{money(s.value)}</td>
                 </tr>
               ))}
+              {hourly && !series.some((s) => s.count > 0) && <tr><td colSpan={3} className="py-4 text-slate-500">Nenhum pagamento confirmado no período.</td></tr>}
             </tbody>
           </table>
         </div>
       ) : (
         <div className="relative px-3 pb-3 pt-3" onMouseLeave={() => setHover(null)}>
-          <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="block max-w-full" role="img" aria-label={`Receita confirmada por dia nos ${periodLabel}`}>
+          <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="block max-w-full" role="img" aria-label={`${title}, ${when}`}>
             {ticks.map((v) => (
               <g key={v}>
                 <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke={v === 0 ? '#cbd5e1' : '#eef2f6'} strokeWidth="1" />
@@ -303,10 +315,10 @@ function RevenueChart({ series, total, periodLabel }: { series: { t: number; val
                     />
                   )}
                   {i % every === 0 && (
-                    <text x={cxm} y={H - 8} textAnchor="middle" fontSize="11" fill="#64748b">{dayLabel(s.t)}</text>
+                    <text x={cxm} y={H - 8} textAnchor="middle" fontSize="11" fill="#64748b">{axis(s.t)}</text>
                   )}
                   <rect x={L + band * i} y={T} width={band} height={H - T - B} fill="transparent" tabIndex={0}
-                    aria-label={`${dayLong(s.t)}: ${money(s.value)}, ${s.count} pagamentos`}
+                    aria-label={`${long(s.t)}: ${money(s.value)}, ${s.count} pagamentos`}
                     onMouseEnter={() => setHover(i)} onClick={() => setHover(i)} onFocus={() => setHover(i)} onBlur={() => setHover(null)} style={{ outline: 'none' }} />
                 </g>
               );
@@ -323,7 +335,7 @@ function RevenueChart({ series, total, periodLabel }: { series: { t: number; val
               style={{ left: `clamp(108px, ${12 + L + band * hover + band / 2}px, calc(100% - 108px))` }}
             >
               <div className="text-[14px] font-semibold tabular-nums">{money(h.value)}</div>
-              <div className="text-slate-300">{dayLong(h.t)} · {h.count} {h.count === 1 ? 'pagamento' : 'pagamentos'}</div>
+              <div className="text-slate-300">{long(h.t)} · {h.count} {h.count === 1 ? 'pagamento' : 'pagamentos'}</div>
             </div>
           )}
         </div>

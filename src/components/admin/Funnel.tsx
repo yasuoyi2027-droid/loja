@@ -18,7 +18,7 @@ const rate = (a: number, b: number) => {
   return `${p.toLocaleString('pt-BR', { maximumFractionDigits: p > 0 && p < 10 ? 1 : 0 })}%`;
 };
 
-export function Funnel({ data, days, since }: { data: FunnelData; days: number; since: string | null }) {
+export function Funnel({ data, when, since }: { data: FunnelData; when: string; since: string | null }) {
   const values = STEPS.map((s) => data[s.key]);
   const total = values[0];
   const lost = values.slice(1).map((v, i) => ({ i, share: values[i] ? 1 - v / values[i] : 0, n: values[i] - v }));
@@ -26,10 +26,10 @@ export function Funnel({ data, days, since }: { data: FunnelData; days: number; 
   const partial = since && since > data.from ? since.split('-').reverse().slice(0, 2).join('/') : '';
 
   return (
-    <Card title="Funil de vendas" desc={`Pessoas em cada etapa nos últimos ${days} dias${partial ? `, contando desde ${partial}` : ''}.`} icon={Filter}
+    <Card title="Funil de vendas" desc={`Pessoas em cada etapa ${when}${partial ? `, contando desde ${partial}` : ''}.`} icon={Filter}
       action={total > 0 ? <div className="text-right"><div className="text-[20px] font-semibold text-slate-900 tabular-nums leading-none">{rate(data.paid, total)}</div><div className="text-[12px] text-slate-500 mt-1">das visitas pagaram</div></div> : undefined}>
       {total === 0 ? (
-        <p className="text-[13.5px] text-slate-600">Nenhuma visita contada ainda. Os números aparecem assim que alguém abrir a loja.</p>
+        <p className="text-[13.5px] text-slate-600">{when === 'ontem' ? 'Nenhuma visita contada ontem.' : `Nenhuma visita contada ${when === 'hoje' ? 'hoje ainda' : 'ainda'}. Os números aparecem assim que alguém abrir a loja.`}</p>
       ) : (
         <>
           <ol>

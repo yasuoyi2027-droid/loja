@@ -41,7 +41,7 @@ export default async function AdminDashboard() {
     { ok: !!contacts(cfg).wa, label: 'WhatsApp do suporte', todo: 'O botão de WhatsApp da loja fica oculto até você informar o número.', href: '/admin/loja' },
   ];
 
-  const [f7, f30, f90, since] = await Promise.all([funnel(7), funnel(30), funnel(90), countingSince()]);
+  const [today, yesterday, f7, f30, f90, since] = await Promise.all([funnel(1), funnel(1, 1), funnel(7), funnel(30), funnel(90), countingSince()]);
 
-  return <Dashboard orders={orders} checklist={checklist} funnels={{ '7': f7, '30': f30, '90': f90 }} since={since} />;
+  return <Dashboard orders={orders} checklist={checklist} funnels={{ today, yesterday, '7': f7, '30': f30, '90': f90 }} since={since} />;
 }

@@ -19,12 +19,13 @@ export async function markVisit(v: Visit, step: FunnelStep) {
   await db.run('INSERT INTO visits (day, vid, step) VALUES (?, ?, ?) ON CONFLICT(day, vid) DO UPDATE SET step = MAX(visits.step, excluded.step)', v.day, v.id, n);
 }
 
-/** Pessoas diferentes em cada etapa nos últimos `days` dias. */
-export async function funnel(days: number): Promise<FunnelData> {
-  const from = dayOf(Date.now() - (days - 1) * 864e5);
+/** Pessoas diferentes em cada etapa, em `days` dias seguidos que terminam `back` dias atrás (0 = hoje). */
+export async function funnel(days: number, back = 0): Promise<FunnelData> {
+  const now = Date.now();
+  const from = dayOf(now - (back + days - 1) * 864e5), to = dayOf(now - back * 864e5);
   const r = await db.get<Record<FunnelStep, number>>(
-    'SELECT COUNT(*) AS visit, COALESCE(SUM(s >= 1), 0) AS checkout, COALESCE(SUM(s >= 2), 0) AS "order", COALESCE(SUM(s >= 3), 0) AS paid FROM (SELECT MAX(step) AS s FROM visits WHERE day >= ? GROUP BY vid)',
-    from,
+    'SELECT COUNT(*) AS visit, COALESCE(SUM(s >= 1), 0) AS checkout, COALESCE(SUM(s >= 2), 0) AS "order", COALESCE(SUM(s >= 3), 0) AS paid FROM (SELECT MAX(step) AS s FROM visits WHERE day >= ? AND day <= ? GROUP BY vid)',
+    from, to,
   );
   return { from, visit: Number(r?.visit ?? 0), checkout: Number(r?.checkout ?? 0), order: Number(r?.order ?? 0), paid: Number(r?.paid ?? 0) };
 }
