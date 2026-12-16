@@ -47,16 +47,23 @@ const idOf = (v: unknown) => {
  */
 export async function createTx(o: Order, postbackUrl: string): Promise<Tx> {
   const amount = cents(o.total);
-  const j = await call('POST', '/transaction', {
+  const body = {
     amount,
     currency: 'BRL',
     payment_method: 'pix',
-    description: `Pedido ${o.id}: ${o.items.map((i) => `${i.qty}x ${i.variant || i.title}`).join(', ')}`.slice(0, 180),
+    description: o.items[0].title.slice(0, 100), // só o nome do produto: descrição com "Pedido" e o número é recusada por eles
     reference: o.payment.txHash ? `${o.id}-${o.payment.txHash}` : o.id,
     source: 'api_externa', // os produtos não precisam estar cadastrados na Paradise
     customer: { name: o.customer.name, email: o.customer.email, document: o.customer.cpf, phone: o.customer.phone },
     ...(postbackUrl ? { postback_url: postbackUrl } : {}),
-  });
+  };
+  // às vezes a Paradise não responde e a chamada seguinte passa na hora; a referência igual impede cobrança em dobro
+  let j: any;
+  for (let i = 1; !j; i++) {
+    try { j = await call('POST', '/transaction', body, 8_000); } catch (e) {
+      if (i >= 3 || !(e instanceof GatewayError) || e.kind !== 'unknown') throw e;
+    }
+  }
   return {
     hash: idOf(j.transaction_id),
     state: 'pending', // "status" aqui é o resultado do pedido de cobrança, não o do pagamento

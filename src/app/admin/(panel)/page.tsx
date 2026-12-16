@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation';
 import { isAdmin, securityStatus } from '@/lib/auth';
 import { contacts, siteUrl } from '@/lib/site';
 import { DB } from '@/lib/db';
-import { activeGateway } from '@/lib/gateway';
+import { pixGateways } from '@/lib/gateway';
 import { countingSince, funnel } from '@/lib/visits';
 import { Dashboard, type DashOrder, type CheckItem } from '@/components/admin/Dashboard';
 
@@ -30,9 +30,9 @@ export default async function AdminDashboard() {
     { ok: security.totp, label: 'Aplicativo autenticador', todo: 'Peça um código do celular além da senha para entrar.', href: '/admin/seguranca' },
     { ok: !!(cfg.store.companyName && cfg.store.cnpj && cfg.store.companyAddress), label: 'Dados da empresa', todo: 'Razão social, CNPJ e endereço são obrigatórios no rodapé da loja.', href: '/admin/loja' },
     ...(cfg.gateway.provider === 'paradise'
-      ? [{ ok: !!activeGateway(cfg), label: 'Cobrança pela Paradise', todo: 'Informe a chave secreta.', href: '/admin/gateway' }]
+      ? [{ ok: pixGateways(cfg).length > 0, label: 'Cobrança pela Paradise', todo: 'Informe a chave secreta.', href: '/admin/gateway' }]
       : cfg.gateway.provider === 'ironpay'
-      ? [{ ok: !!activeGateway(cfg), label: 'Cobrança pela IronPay', todo: 'Informe o token da API.', href: '/admin/gateway' }]
+      ? [{ ok: pixGateways(cfg).length > 0, label: 'Cobrança pela IronPay', todo: 'Informe o token da API.', href: '/admin/gateway' }]
       : [
           { ok: !!cfg.gateway.secretKey, label: 'Chaves do gateway', todo: 'Informe as credenciais do provedor de pagamento.', href: '/admin/gateway' },
           { ok: !!cfg.gateway.webhookSecret, label: 'Segredo do webhook', todo: 'Sem ele a confirmação automática de pagamento é recusada.', href: '/admin/gateway' },

@@ -69,6 +69,7 @@ export type Config = {
     publicKey?: string;
     secretKey?: string;
     paradiseKey?: string; // separada: trocar de gateway não perde a chave do outro
+    backup: boolean; // o gateway escolhido falhou: gera o Pix no outro que tiver chave salva
     offerHash?: string; // IronPay: oferta e produto usados em toda cobrança
     productHash?: string;
     webhookSecret?: string;
@@ -221,7 +222,7 @@ export const DEFAULT_CONFIG: Config = {
     utmifyToken: '',
     events: { PageView: true, ViewContent: true, AddToCart: true, InitiateCheckout: true, AddPaymentInfo: true, Purchase: true, PurchaseOnPixGenerated: false },
   },
-  gateway: { provider: 'ironpay', publicKey: '', secretKey: '', paradiseKey: '', offerHash: '', productHash: '', webhookSecret: '', pixEnabled: true, cardOn: false },
+  gateway: { provider: 'ironpay', publicKey: '', secretKey: '', paradiseKey: '', backup: true, offerHash: '', productHash: '', webhookSecret: '', pixEnabled: true, cardOn: false },
   email: {
     resendApiKey: '',
     fromEmail: 'contato@achadinhoshow.com.br',

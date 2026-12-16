@@ -76,7 +76,7 @@ function clean(body: any, cur: Config, host: string) {
     if (provider === 'paradise' && !bool(g.pixEnabled)) throw new Invalid('A Paradise só cobra no Pix: deixe o Pix ligado.');
     if (!bool(g.pixEnabled) && !cardOn) throw new Invalid('Deixe pelo menos um método de pagamento ativo.');
     out.gateway = {
-      provider, offerHash: hashCode(g.offerHash, 'Código da oferta'), productHash: hashCode(g.productHash, 'Código do produto'), publicKey: text(g.publicKey, 400), pixEnabled: bool(g.pixEnabled), cardOn,
+      provider, offerHash: hashCode(g.offerHash, 'Código da oferta'), productHash: hashCode(g.productHash, 'Código do produto'), publicKey: text(g.publicKey, 400), pixEnabled: bool(g.pixEnabled), cardOn, backup: g.backup === undefined ? cur.gateway.backup : bool(g.backup),
       paradiseKey: track('chave da Paradise', paradiseKey, cur.gateway.paradiseKey),
       secretKey: track('chave do gateway', secret(g.secretKey, cur.gateway.secretKey, 'Chave secreta'), cur.gateway.secretKey),
       webhookSecret: track('segredo do webhook', secret(g.webhookSecret, cur.gateway.webhookSecret, 'Segredo do webhook'), cur.gateway.webhookSecret),

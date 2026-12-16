@@ -1,8 +1,10 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { CreditCard, Dices, FlaskConical, KeyRound, Link2, PackageSearch, QrCode, Wallet, Webhook } from 'lucide-react';
+import { CreditCard, Dices, FlaskConical, KeyRound, Link2, LifeBuoy, PackageSearch, QrCode, Wallet, Webhook } from 'lucide-react';
 import { api, Btn, Card, CopyBtn, Field, Label, Loading, Notice, PageHeader, Pill, SaveBar, Select, Toggle, money, useConfig, useToast } from '@/components/admin/ui';
+import { fmtDateTime } from '@/lib/tracking';
 
+type Status = { at: string; ok: boolean; error?: string } | null;
 type Product = { hash: string; title: string; offers: { hash: string; title: string; amount: number }[] };
 
 const PROVIDERS = [
@@ -24,7 +26,9 @@ export default function GatewayPage() {
   const [testing, setTesting] = useState(false);
   const [test, setTest] = useState<{ ok: boolean; name?: string; error?: string } | null>(null);
   const toast = useToast();
+  const [last, setLast] = useState<{ ironpay: Status; paradise: Status } | null>(null);
   useEffect(() => setOrigin(window.location.origin), []);
+  useEffect(() => { api('/api/admin/gateway-test').then((j) => { if (j.ok) setLast(j); }); }, []);
 
   if (!cfg) return <Loading error={error} retry={reload} />;
   const g = cfg.gateway;
@@ -142,6 +146,15 @@ export default function GatewayPage() {
             )}
           </div>
         </Card>
+
+        {auto && (
+          <Card title="Dois gateways ao mesmo tempo" desc="Se um falhar, o cliente recebe o Pix pelo outro." icon={LifeBuoy} className="lg:col-span-2" action={<Pill tone={g.backup && g.secretKey && g.paradiseKey ? 'ok' : 'warn'}>{!g.backup ? 'Desligada' : g.secretKey && g.paradiseKey ? 'Reserva ligada' : `Falta a chave da ${g.secretKey ? 'Paradise' : 'IronPay'}`}</Pill>}>
+            <div className="-my-1"><Toggle icon={LifeBuoy} label="Reserva automática" desc={`Primeiro a ${name}. Se ela não gerar o Pix, a ${paradise ? 'IronPay' : 'Paradise'} gera na hora, sem o cliente perceber.`} checked={!!g.backup} onChange={(v) => patch('gateway', { backup: v })} /></div>
+            {last && <div className="mt-3 space-y-2">{([['IronPay', last.ironpay], ['Paradise', last.paradise]] as const).map(([label, s]) => s && (
+              <Notice key={label} tone={s.ok ? 'ok' : 'error'}>{s.ok ? `${label}: último Pix gerado em ${fmtDateTime(s.at)}.` : `${label}: não gerou o Pix em ${fmtDateTime(s.at)}. ${s.error ?? ''}`}</Notice>
+            ))}</div>}
+          </Card>
+        )}
 
         {auto ? (
           <Card title="Confirmação do pagamento" desc="Automática, sem nada para cadastrar." icon={Link2} className="lg:col-span-2" action={<Pill tone={/^https:/.test(cfg.store.siteUrl || origin) ? 'ok' : 'off'}>{/^https:/.test(cfg.store.siteUrl || origin) ? 'Aviso ligado' : 'Só consulta'}</Pill>}>

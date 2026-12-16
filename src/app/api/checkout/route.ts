@@ -3,7 +3,7 @@ import { DB, makeOrderId, makeTrackingCode, StockError, type Order } from '@/lib
 import { notifyNewOrder } from '@/lib/orders';
 import { clientIp, tooMany } from '@/lib/ratelimit';
 import { cardProblem, validCpf, validEmail } from '@/lib/validators';
-import { activeGateway } from '@/lib/gateway';
+import { pixGateways } from '@/lib/gateway';
 import { chargeCard, makePix } from '@/lib/payments';
 import { publicOrigin } from '@/lib/origin';
 import { activeOptions, promise } from '@/lib/delivery';
@@ -80,7 +80,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, code: 'price', error: 'O valor do pedido foi atualizado. Confira o novo total e toque em Fazer pedido de novo.' }, { status: 409 });
     }
 
-    const charge = !!activeGateway(cfg);
+    const charge = pixGateways(cfg).length > 0;
     const c = body?.card ?? {};
     const card = { number: digits(c.number, 19), holder: clean(c.holder, 80), month: Number(c.month), year: Number(c.year), cvv: digits(c.cvv, 4) };
     if (charge && method === 'card') {

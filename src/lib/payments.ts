@@ -4,7 +4,7 @@ import { withLock } from './sqlite';
 import { tooMany } from './ratelimit';
 import { confirmPayment, setOrderStatus } from './orders';
 import { createTx, type Card } from './ironpay';
-import { activeGateway, canCheck, createPix, GATEWAY_LABEL, getTx, type GatewayId } from './gateway';
+import { canCheck, createPix, GATEWAY_LABEL, getTx, healthyFirst, noteGateway, pixGateways, type GatewayId } from './gateway';
 import { cents, GatewayError, type Tx } from './tx';
 
 const PIX_LIFE = 24 * 3_600_000; // validade do Pix quando o gateway não informa
@@ -27,7 +27,7 @@ const pack = (p: Order['payment']) => (p.gateway === 'paradise' ? `paradise:${p.
 const unpack = (v: string): [GatewayId, string] => (v.startsWith('paradise:') ? ['paradise', v.slice(9)] : ['ironpay', v]);
 
 /** Pedido Pix em aberto sem código válido: a página do pedido oferece gerar outro. */
-export const canMakePix = (o: Order, cfg: Config) => o.status === 'pix_pending' && o.payment.method === 'pix' && !livePix(o) && !!activeGateway(cfg);
+export const canMakePix = (o: Order, cfg: Config) => o.status === 'pix_pending' && o.payment.method === 'pix' && !livePix(o) && pixGateways(cfg).length > 0;
 
 async function settle(id: string, tx: Tx) {
   const o = await DB.orders.get(id);
@@ -47,28 +47,36 @@ export const postbackUrl = (origin: string, id: string, g: GatewayId = 'ironpay'
 export const makePix = (id: string, origin: string) => inLine(id, async () => {
   const o = await DB.orders.get(id);
   const cfg = await DB.config.get();
-  const g = activeGateway(cfg);
-  if (!o || !g || !canMakePix(o, cfg)) return;
+  if (!o || !canMakePix(o, cfg)) return;
   if (o.payment.txHash) {
     // antes de trocar o código, confere se o anterior não foi pago
     await syncNow(id);
     const again = await DB.orders.get(id);
     if (!again || !canMakePix(again, cfg)) return;
   }
-  try {
-    const tx = await createPix(g, o, postbackUrl(origin, id, g));
-    if (!tx.pixCode && tx.state !== 'paid') throw new GatewayError('unknown', `${GATEWAY_LABEL[g]}: cobrança criada sem o código Pix.`);
+  const errors: string[] = [];
+  for (const g of await healthyFirst(pixGateways(cfg))) {
+    let tx: Tx;
+    try {
+      tx = await createPix(g, o, postbackUrl(origin, id, g));
+      if (!tx.pixCode && tx.state !== 'paid') throw new GatewayError('unknown', `${GATEWAY_LABEL[g]}: cobrança criada sem o código Pix.`);
+    } catch (e) {
+      const msg = e instanceof GatewayError ? e.message : `Falha ao gerar o Pix na ${GATEWAY_LABEL[g]}.`;
+      console.error(`[${g}] pix`, id, msg);
+      errors.push(msg);
+      await noteGateway(g, msg);
+      continue; // tenta no outro gateway
+    }
+    await noteGateway(g);
     const cur = (await DB.orders.get(id))!.payment;
     await patchPayment(id, {
       gateway: g, txHash: tx.hash, txAt: new Date().toISOString(), txExpires: tx.expires, txStatus: tx.state, txError: '', pixCode: tx.pixCode,
       txOld: cur.txHash ? [...(cur.txOld ?? []), pack(cur)].slice(-5) : cur.txOld,
     });
     await settle(id, tx);
-  } catch (e) {
-    const msg = e instanceof GatewayError ? e.message : 'Falha ao gerar o Pix.';
-    console.error(`[${g}] pix`, id, msg);
-    await patchPayment(id, { txError: msg });
+    return;
   }
+  await patchPayment(id, { txError: errors.join(' ') });
 });
 
 export type CardResult = { ok: true } | { ok: false; error: string };
