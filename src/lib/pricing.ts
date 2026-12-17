@@ -3,7 +3,7 @@
 import { findItem, regionOf, sumCoupons, type Catalog } from '@/data/products';
 
 export type PayMethod = 'pix' | 'card';
-export const MAX_QTY_PER_LINE = 10;
+export const MAX_QTY_PER_LINE = 5;
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 

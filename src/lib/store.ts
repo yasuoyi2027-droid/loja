@@ -2,6 +2,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { DEFAULT_CATALOG } from '@/data/products';
+import { MAX_QTY_PER_LINE } from './pricing';
 import { validEmail } from './validators';
 
 export const FALLBACK_IMG = '/images/produto/hero.webp';
@@ -43,19 +44,19 @@ export const useCart = create<CartState>()(
         set((s) => {
           const ex = s.items.find((x) => x.variantSku === i.variantSku);
           if (ex) {
-            return { items: s.items.map((x) => (x.variantSku === i.variantSku ? { ...x, ...i, qty: Math.min(10, x.qty + i.qty), selected: true } : x)) };
+            return { items: s.items.map((x) => (x.variantSku === i.variantSku ? { ...x, ...i, qty: Math.min(MAX_QTY_PER_LINE, x.qty + i.qty), selected: true } : x)) };
           }
           return { items: [...s.items, i] };
         }),
       removeItem: (sku) => set((s) => ({ items: s.items.filter((x) => x.variantSku !== sku) })),
-      setQty: (sku, qty) => set((s) => ({ items: s.items.map((x) => (x.variantSku === sku ? { ...x, qty: Math.min(10, Math.max(1, qty)) } : x)) })),
+      setQty: (sku, qty) => set((s) => ({ items: s.items.map((x) => (x.variantSku === sku ? { ...x, qty: Math.min(MAX_QTY_PER_LINE, Math.max(1, qty)) } : x)) })),
       setSelected: (skus, selected) => set((s) => ({ items: s.items.map((x) => (skus.includes(x.variantSku) ? { ...x, selected } : x)) })),
       removeMany: (skus) => set((s) => ({ items: s.items.filter((x) => !skus.includes(x.variantSku)) })),
       clear: () => set({ items: [] }),
     }),
     {
       name: 'achadinhoshow-cart',
-      version: 2,
+      version: 3,
       migrate: (persisted: any) => {
         const items: CartItem[] = Array.isArray(persisted?.items) ? persisted.items : [];
         const merged: Record<string, CartItem> = {};
@@ -64,7 +65,8 @@ export const useCart = create<CartState>()(
           if (merged[it.variantSku]) merged[it.variantSku].qty += it.qty;
           else merged[it.variantSku] = it;
         }
-        return { items: Object.values(merged) };
+        // carrinhos salvos antes do limite de 5 por item são ajustados ao abrir
+        return { items: Object.values(merged).map((it) => ({ ...it, qty: Math.min(MAX_QTY_PER_LINE, Math.max(1, it.qty)) })) };
       },
     }
   )

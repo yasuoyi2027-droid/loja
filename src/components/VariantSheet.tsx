@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useShop } from './ShopContext';
 import { useCart, useUi } from '@/lib/store';
 import { Price } from './Price';
-import { brl } from '@/lib/pricing';
+import { brl, MAX_QTY_PER_LINE } from '@/lib/pricing';
 import { track } from '@/lib/pixel';
 import { I } from './icons';
 
@@ -22,7 +22,7 @@ export function VariantSheet() {
   if (!open) return null;
   const variant = PRODUCT.variants.find((v) => v.sku === sku) ?? PRODUCT.variants[0];
   const price = PRODUCT.pricePix;
-  const max = Math.min(10, variant.stock); // o estoque que chega aqui já vem limitado a 10
+  const max = Math.min(MAX_QTY_PER_LINE, variant.stock); // no máximo 5 por item
   const soldOut = max <= 0;
   const amount = Math.max(1, Math.min(qty, max));
 
