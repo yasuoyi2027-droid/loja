@@ -1,11 +1,12 @@
 'use client';
 // Pixels do Meta e do TikTok.
 // - Os IDs vêm de /api/config.
-// - A loja manda só dois eventos: PageView (cada página) e Purchase (um por pedido, quando o Pix é gerado;
-//   no cartão, quando o pagamento é aprovado). O servidor manda o mesmo Purchase, com o mesmo ID, e o Meta conta um só.
+// - A loja manda três eventos: PageView (cada página, menos a de obrigado), InitiateCheckout (ao abrir o checkout) e
+//   Purchase (um por pedido, na página do Pix, quando o código aparece). O servidor manda o mesmo Purchase, com o mesmo ID,
+//   e o Meta conta um só. A página de obrigado não dispara nada.
 // - Tudo o que é disparado fica registrado em window.__asPixelLog para o modo de teste (?pixel_debug=1).
 
-export type PixelEvent = 'PageView' | 'Purchase';
+export type PixelEvent = 'PageView' | 'InitiateCheckout' | 'Purchase';
 
 type PixelConfig = { metaId?: string; tiktokId?: string };
 
@@ -186,7 +187,10 @@ export async function track(event: PixelEvent, data: Record<string, unknown> = {
 
   try {
     if (hasMeta) {
-      if (opts.eventId) w.fbq('track', event, data, { eventID: opts.eventId });
+      // PageView: o 'track' do Meta só aceita um por carregamento e ignora os seguintes; como a loja troca de página sem
+      // recarregar, o PageView das páginas seguintes se perdia. O 'trackSingle' envia em toda troca de página.
+      if (event === 'PageView') w.fbq('trackSingle', cfg.metaId, 'PageView');
+      else if (opts.eventId) w.fbq('track', event, data, { eventID: opts.eventId });
       else w.fbq('track', event, data);
     }
     if (hasTiktok) {
@@ -226,5 +230,5 @@ export async function trackPurchase(order: { id: string; total: number; units?: 
   );
 }
 
-/** Pix gerado: é aqui que a compra conta, uma vez por pedido. Chamado no checkout e na tela do Pix (quando o código aparece). */
+/** Pix gerado: é aqui que a compra conta, uma vez por pedido. Chamado na página do Pix, quando o código aparece. */
 export const onPixGenerated = (order: { id: string; total: number; units?: number; contentIds?: string[] }) => trackPurchase(order, 'Pix gerado');

@@ -128,7 +128,7 @@ export default function PixelsPage() {
             <ol className="space-y-2.5 text-[13px] text-slate-600">
               {[
                 'Salve o ID do pixel e clique em “Abrir loja em modo de teste”.',
-                'Navegue como um cliente e gere um Pix: sai PageView em cada página e 1 Purchase quando o Pix é gerado.',
+                'Navegue como um cliente e gere um Pix: sai PageView em cada página, InitiateCheckout ao abrir o checkout e 1 Purchase quando o Pix é gerado.',
                 'O painel no canto da loja lista cada evento e diz se foi para o Meta e para o TikTok.',
               ].map((t, i) => (
                 <li key={i} className="flex gap-2.5">

@@ -39,7 +39,7 @@ function Pagamento() {
     if (order && !waiting) r.replace(`/obrigado?order=${encodeURIComponent(order.id)}`);
   }, [order, waiting, r]);
 
-  // 1 Pix gerado = 1 compra: cobre o Pix gerado aqui ("Gerar Pix novamente") e quem chega direto nesta tela. Uma vez por pedido.
+  // 1 Pix gerado = 1 compra: o Purchase sai aqui, na página do Pix, quando o código aparece. Uma vez por pedido.
   const hasPix = waiting && !!order?.pixCode;
   useEffect(() => {
     if (hasPix && order) void onPixGenerated({ id: order.id, total: order.total, units: order.units });

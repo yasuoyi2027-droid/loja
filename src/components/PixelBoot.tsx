@@ -22,7 +22,7 @@ export function PixelBoot() {
     keepAdClick();
     keepUtm();
     loadUtmify();
-    track('PageView');
+    if (path !== '/obrigado') track('PageView'); // a página de obrigado não dispara nada no pixel
     countVisit('visit');
   }, [path]);
 

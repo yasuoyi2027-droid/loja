@@ -4,7 +4,6 @@ import { useEffect, useState, Suspense } from 'react';
 import { ShopLink as Link } from '@/components/ShopLink';
 import { TopBar } from '@/components/TopBar';
 import { brl } from '@/lib/pricing';
-import { trackPurchase } from '@/lib/pixel';
 import { I } from '@/components/icons';
 import { useShop } from '@/components/ShopContext';
 import { OrderProblem, Waiting } from '@/components/OrderProblem';
@@ -32,11 +31,6 @@ function ObrigadoInner() {
   }, [toPay, orderId, r]);
 
   // Purchase aqui só no cartão (pagamento aprovado). No Pix a compra já contou quando o código foi gerado.
-  useEffect(() => {
-    if (!order || order.method === 'pix' || !['paid', 'shipped', 'delivered'].includes(order.status)) return;
-    trackPurchase({ id: order.id, total: order.total, units: order.units });
-  }, [order?.status]); // eslint-disable-line
-
   async function copy(text: string, what: string) {
     try {
       await navigator.clipboard.writeText(text);
