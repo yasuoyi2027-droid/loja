@@ -22,9 +22,12 @@ const pixEnds = (p: Order['payment'], createdAt: string) => (p.txExpires ? +new 
 /** Código Pix que ainda pode ser pago, ou vazio. */
 export const livePix = (o: Order) => (o.payment.pixCode && o.payment.txStatus !== 'failed' && Date.now() < pixEnds(o.payment, o.createdAt) ? o.payment.pixCode : '');
 
-/** Cobrança guardada na lista de anteriores, com o gateway de onde veio. */
-const pack = (p: Order['payment']) => (p.gateway === 'paradise' ? `paradise:${p.txHash}` : p.txHash!);
-const unpack = (v: string): [GatewayId, string] => (v.startsWith('paradise:') ? ['paradise', v.slice(9)] : ['ironpay', v]);
+/** Cobrança guardada na lista de anteriores, com o gateway de onde veio (IronPay fica sem prefixo). */
+const pack = (p: Order['payment']) => (p.gateway && p.gateway !== 'ironpay' ? `${p.gateway}:${p.txHash}` : p.txHash!);
+const unpack = (v: string): [GatewayId, string] => {
+  for (const g of ['paradise', 'fruitfy'] as const) if (v.startsWith(`${g}:`)) return [g, v.slice(g.length + 1)];
+  return ['ironpay', v];
+};
 
 /** Pedido Pix em aberto sem código válido: a página do pedido oferece gerar outro. */
 export const canMakePix = (o: Order, cfg: Config) => o.status === 'pix_pending' && o.payment.method === 'pix' && !livePix(o) && pixGateways(cfg).length > 0;

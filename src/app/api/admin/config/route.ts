@@ -14,7 +14,7 @@ const mask = (v?: string) => (v ? '••••••••••••' + (v.le
 const publicView = (c: Config) => ({
   ...c,
   pixel: { ...c.pixel, metaToken: mask(c.pixel.metaToken), utmifyToken: mask(c.pixel.utmifyToken) },
-  gateway: { ...c.gateway, secretKey: mask(c.gateway.secretKey), paradiseKey: mask(c.gateway.paradiseKey), webhookSecret: mask(c.gateway.webhookSecret) },
+  gateway: { ...c.gateway, secretKey: mask(c.gateway.secretKey), paradiseKey: mask(c.gateway.paradiseKey), fruitfyToken: mask(c.gateway.fruitfyToken), webhookSecret: mask(c.gateway.webhookSecret) },
   email: { ...c.email, resendApiKey: mask(c.email.resendApiKey) },
   carrier: { ...c.carrier, apiKey: mask(c.carrier.apiKey), inboundKeyHash: undefined },
 });
@@ -69,15 +69,22 @@ function clean(body: any, cur: Config, host: string) {
   }
   if (body.gateway) {
     const g = body.gateway;
-    const provider = ['ironpay', 'paradise', 'mercadopago', 'pagarme', 'asaas', 'maree', 'custom'].includes(g.provider) ? g.provider : cur.gateway.provider;
-    const cardOn = bool(g.cardOn) && provider !== 'paradise'; // a Paradise só cobra no Pix
+    const provider = ['ironpay', 'paradise', 'fruitfy', 'mercadopago', 'pagarme', 'asaas', 'maree', 'custom'].includes(g.provider) ? g.provider : cur.gateway.provider;
+    const cardOn = bool(g.cardOn) && provider !== 'paradise' && provider !== 'fruitfy'; // Paradise e Fruitfy só cobram no Pix
     const paradiseKey = g.paradiseKey === undefined ? cur.gateway.paradiseKey ?? '' : secret(g.paradiseKey, cur.gateway.paradiseKey, 'Chave da Paradise');
     if (paradiseKey && !/^[\w-]{20,200}$/.test(paradiseKey)) throw new Invalid('Chave da Paradise inválida: cole ela inteira, sem espaços. Costuma começar com sk_.');
+    const fruitfyToken = g.fruitfyToken === undefined ? cur.gateway.fruitfyToken ?? '' : secret(g.fruitfyToken, cur.gateway.fruitfyToken, 'Token da Fruitfy');
+    if (fruitfyToken && !/^[A-Za-z0-9._|/+=-]{20,500}$/.test(fruitfyToken)) throw new Invalid('Token da Fruitfy inválido: cole ele inteiro, sem espaços.');
+    const fruitfyStore = g.fruitfyStore === undefined ? cur.gateway.fruitfyStore ?? '' : text(g.fruitfyStore, 60);
+    if (fruitfyStore && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(fruitfyStore)) throw new Invalid('Store-Id da Fruitfy inválido: é o UUID da loja, com hífens.');
+    const fruitfyProduct = g.fruitfyProduct === undefined ? cur.gateway.fruitfyProduct ?? '' : text(g.fruitfyProduct, 100);
     if (provider === 'paradise' && !bool(g.pixEnabled)) throw new Invalid('A Paradise só cobra no Pix: deixe o Pix ligado.');
+    if (provider === 'fruitfy' && !bool(g.pixEnabled)) throw new Invalid('A Fruitfy só cobra no Pix: deixe o Pix ligado.');
     if (!bool(g.pixEnabled) && !cardOn) throw new Invalid('Deixe pelo menos um método de pagamento ativo.');
     out.gateway = {
       provider, offerHash: hashCode(g.offerHash, 'Código da oferta'), productHash: hashCode(g.productHash, 'Código do produto'), publicKey: text(g.publicKey, 400), pixEnabled: bool(g.pixEnabled), cardOn, backup: g.backup === undefined ? cur.gateway.backup : bool(g.backup),
       paradiseKey: track('chave da Paradise', paradiseKey, cur.gateway.paradiseKey),
+      fruitfyToken: track('token da Fruitfy', fruitfyToken, cur.gateway.fruitfyToken), fruitfyStore, fruitfyProduct,
       secretKey: track('chave do gateway', secret(g.secretKey, cur.gateway.secretKey, 'Chave secreta'), cur.gateway.secretKey),
       webhookSecret: track('segredo do webhook', secret(g.webhookSecret, cur.gateway.webhookSecret, 'Segredo do webhook'), cur.gateway.webhookSecret),
     };

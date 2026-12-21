@@ -2,25 +2,32 @@
 import type { Config, Order } from './db';
 import * as ironpay from './ironpay';
 import * as paradise from './paradise';
+import * as fruitfy from './fruitfy';
 import { kvGet, kvSet } from './sqlite';
 
 export type GatewayId = NonNullable<Order['payment']['gateway']>;
-export const GATEWAY_LABEL: Record<GatewayId, string> = { ironpay: 'IronPay', paradise: 'Paradise' };
+export const GATEWAY_LABEL: Record<GatewayId, string> = { ironpay: 'IronPay', paradise: 'Paradise', fruitfy: 'Fruitfy' };
 
-/** Gateways que podem gerar o Pix, na ordem: o escolhido no painel e, se a reserva estiver ligada, o outro que tiver chave. */
+/** Gateways que cobram sozinhos na loja (geram Pix e confirmam), na ordem fixa da reserva. */
+export const AUTO_GATEWAYS: readonly GatewayId[] = ['ironpay', 'paradise', 'fruitfy'];
+
+/** Gateways que podem gerar o Pix, na ordem: o escolhido no painel e, se a reserva estiver ligada, os outros que tiverem chave. */
 export function pixGateways(cfg: Config): GatewayId[] {
   const { provider, backup } = cfg.gateway;
-  if (provider !== 'ironpay' && provider !== 'paradise') return [];
-  const other = provider === 'ironpay' ? 'paradise' : 'ironpay';
-  return [provider, ...(backup ? [other] as const : [])].filter((g) => canCheck(cfg, g));
+  if (!AUTO_GATEWAYS.includes(provider as GatewayId)) return [];
+  const others = AUTO_GATEWAYS.filter((g) => g !== provider);
+  return [provider as GatewayId, ...(backup ? others : [])].filter((g) => canCheck(cfg, g));
 }
 
 /** A chave do gateway que gerou a cobrança ainda está salva? Trocar de gateway não impede de conferir os pedidos antigos. */
-export const canCheck = (cfg: Config, g: GatewayId = 'ironpay') => !!(g === 'paradise' ? cfg.gateway.paradiseKey : cfg.gateway.secretKey);
+export const canCheck = (cfg: Config, g: GatewayId = 'ironpay') =>
+  g === 'paradise' ? !!cfg.gateway.paradiseKey
+  : g === 'fruitfy' ? !!(cfg.gateway.fruitfyToken && cfg.gateway.fruitfyStore && cfg.gateway.fruitfyProduct)
+  : !!cfg.gateway.secretKey;
 
-export const createPix = (g: GatewayId, o: Order, postbackUrl: string) =>
-  (g === 'paradise' ? paradise : ironpay).createTx(o, postbackUrl);
-export const getTx = (g: GatewayId = 'ironpay', hash: string) => (g === 'paradise' ? paradise : ironpay).getTx(hash);
+const mod = (g: GatewayId) => (g === 'paradise' ? paradise : g === 'fruitfy' ? fruitfy : ironpay);
+export const createPix = (g: GatewayId, o: Order, postbackUrl: string) => mod(g).createTx(o, postbackUrl);
+export const getTx = (g: GatewayId = 'ironpay', hash: string) => mod(g).getTx(hash);
 
 export type GatewayStatus = { at: string; ok: boolean; error?: string };
 const KEY = (g: GatewayId) => `gateway-${g}`;

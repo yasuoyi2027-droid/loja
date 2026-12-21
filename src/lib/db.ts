@@ -41,7 +41,7 @@ export type Order = {
   note?: string;
   payment: {
     method: 'pix' | 'card'; pixCode?: string; paidAt?: string;
-    gateway?: 'ironpay' | 'paradise';
+    gateway?: 'ironpay' | 'paradise' | 'fruitfy';
     txHash?: string; // cobrança atual no gateway
     txAt?: string;
     txExpires?: string; // até quando o código Pix vale, quando o gateway informa
@@ -65,10 +65,13 @@ export type Order = {
 export type Config = {
   pixel: { metaId?: string; metaToken?: string; tiktokId?: string; utmifyToken?: string; events: Record<string, boolean> };
   gateway: {
-    provider: 'ironpay' | 'paradise' | 'mercadopago' | 'pagarme' | 'asaas' | 'maree' | 'custom';
+    provider: 'ironpay' | 'paradise' | 'fruitfy' | 'mercadopago' | 'pagarme' | 'asaas' | 'maree' | 'custom';
     publicKey?: string;
     secretKey?: string;
     paradiseKey?: string; // separada: trocar de gateway não perde a chave do outro
+    fruitfyToken?: string; // Fruitfy: token Bearer da API (segredo)
+    fruitfyStore?: string; // Fruitfy: UUID da loja (header Store-Id)
+    fruitfyProduct?: string; // Fruitfy: UUID do produto usado em toda cobrança
     backup: boolean; // o gateway escolhido falhou: gera o Pix no outro que tiver chave salva
     offerHash?: string; // IronPay: oferta e produto usados em toda cobrança
     productHash?: string;
@@ -222,7 +225,7 @@ export const DEFAULT_CONFIG: Config = {
     utmifyToken: '',
     events: { PageView: true, ViewContent: true, AddToCart: true, InitiateCheckout: true, AddPaymentInfo: true, Purchase: true, PurchaseOnPixGenerated: false },
   },
-  gateway: { provider: 'ironpay', publicKey: '', secretKey: '', paradiseKey: '', backup: true, offerHash: '', productHash: '', webhookSecret: '', pixEnabled: true, cardOn: false },
+  gateway: { provider: 'ironpay', publicKey: '', secretKey: '', paradiseKey: '', fruitfyToken: '', fruitfyStore: '', fruitfyProduct: '', backup: true, offerHash: '', productHash: '', webhookSecret: '', pixEnabled: true, cardOn: false },
   email: {
     resendApiKey: '',
     fromEmail: 'contato@achadinhoshow.com.br',
