@@ -30,9 +30,14 @@ async function call(method: 'GET' | 'POST', path: string, body?: unknown, timeou
   }
   if (res.status === 401 || res.status === 403) throw new GatewayError('auth', 'A Fruitfy recusou a chave.');
   const msg = [json?.message, json?.error, json?.error?.message].find((m) => typeof m === 'string') ?? '';
-  if (res.status >= 400 && res.status < 500) throw new GatewayError('rejected', `A Fruitfy recusou os dados (HTTP ${res.status})${msg ? `: ${msg.slice(0, 160)}` : '.'}`);
+  // Detalhe por campo (validação estilo Laravel: { errors: { campo: ["mensagem"] } }) — diz QUAL campo falhou.
+  const errs = json?.errors && typeof json.errors === 'object' && !Array.isArray(json.errors)
+    ? Object.entries(json.errors as Record<string, unknown>).map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(' ') : String(v)}`).join(' | ')
+    : '';
+  const detail = [msg, errs].filter(Boolean).join(' — ').slice(0, 300);
+  if (res.status >= 400 && res.status < 500) throw new GatewayError('rejected', `A Fruitfy recusou os dados (HTTP ${res.status})${detail ? `: ${detail}` : '.'}`);
   if (!res.ok || !json) throw new GatewayError('unknown', `Resposta inesperada da Fruitfy (HTTP ${res.status}).`);
-  if (json.success === false) throw new GatewayError('rejected', `A Fruitfy recusou a cobrança${msg ? `: ${msg.slice(0, 160)}` : '.'}`);
+  if (json.success === false) throw new GatewayError('rejected', `A Fruitfy recusou a cobrança${detail ? `: ${detail}` : '.'}`);
   return json;
 }
 
