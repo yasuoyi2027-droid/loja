@@ -6,6 +6,7 @@ import { OrderProblem, Waiting } from '@/components/OrderProblem';
 import { I } from '@/components/icons';
 import { brl } from '@/lib/pricing';
 import { useOrder } from '@/lib/use-order';
+import { onPixGenerated } from '@/lib/pixel';
 
 export default function PagamentoPage() {
   return <Suspense fallback={<Waiting text="Abrindo seu Pix…" />}><Pagamento /></Suspense>;
@@ -37,6 +38,12 @@ function Pagamento() {
   useEffect(() => {
     if (order && !waiting) r.replace(`/obrigado?order=${encodeURIComponent(order.id)}`);
   }, [order, waiting, r]);
+
+  // 1 Pix gerado = 1 compra: cobre o Pix gerado aqui ("Gerar Pix novamente") e quem chega direto nesta tela. Uma vez por pedido.
+  const hasPix = waiting && !!order?.pixCode;
+  useEffect(() => {
+    if (hasPix && order) void onPixGenerated({ id: order.id, total: order.total, units: order.units });
+  }, [hasPix]); // eslint-disable-line
 
   async function makePix() {
     if (making) return;

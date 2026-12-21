@@ -21,7 +21,6 @@ import { Gallery } from '@/components/Gallery';
 import { CouponRow, Favorite } from '@/components/ProductActions';
 import { I } from '@/components/icons';
 import { Especificacao, Descricao } from '@/components/ProductDetails';
-import { ViewContentTrack } from './ViewContentTrack';
 
 export const dynamic = 'force-dynamic';
 
@@ -84,7 +83,6 @@ export default async function ProductPage({ params, searchParams }: Props) {
     <ProductScope catalog={mirror ? null : { slug: p.slug, title: p.title, description: p.description, specs: p.specs, images: p.images, priceFrom: p.priceFrom, pricePix: p.pricePix, priceOthers: p.priceOthers, coupons: p.coupons, variants: variants.map((v) => ({ ...v, stock: Math.min(10, v.stock) })) }}>
       <TopBar overlay />
       <main className="safe-bottom bg-white">
-        <ViewContentTrack />
 
         <Gallery key={chosen?.sku ?? ''} images={p.images} alt={p.title} preset={chosen?.sku} />
 

@@ -1,5 +1,6 @@
-// API de Conversões do Meta: avisa a compra paga direto do servidor, mesmo se o cliente fechou a página ou bloqueia o pixel.
-// Usa o mesmo número de evento do pixel (purchase-PEDIDO), então o Meta junta os dois e conta uma venda só.
+// API de Conversões do Meta: avisa a compra direto do servidor, mesmo se o cliente fechou a página ou bloqueia o pixel.
+// Regra da loja: 1 Pix gerado = 1 compra (no cartão, 1 pagamento aprovado = 1 compra). Uma vez por pedido.
+// Usa o mesmo número de evento do pixel (purchase-PEDIDO), então o Meta junta os dois e conta uma compra só.
 import crypto from 'node:crypto';
 import net from 'node:net';
 import { DB, type Config, type Order } from './db';
@@ -54,17 +55,28 @@ export const capiReady = (cfg: Config) => !!cfg.pixel.metaToken && /^\d{8,20}$/.
 export const capiStatus = () => kvGet<CapiStatus>('meta-capi');
 
 const baseEvent = (cfg: Config) => ({ action_source: 'website', event_source_url: `${(cfg.store.siteUrl || 'https://achadinhoshow.shop').replace(/\/+$/, '')}/obrigado` });
-const canSend = (o: Order | undefined, now = Date.now()): o is Order =>
-  !!o?.ad?.ua && !o.metaSentAt && ['paid', 'shipped', 'delivered'].includes(o.status) && !!o.payment.paidAt && now - +new Date(o.payment.paidAt) < MAX_AGE;
+const PAID = ['paid', 'shipped', 'delivered'];
+/** Momento em que a compra conta: no Pix, quando o código foi gerado; no cartão, quando o pagamento foi aprovado. Vazio = ainda não conta. */
+function countedAt(o: Order): string | undefined {
+  const paid = PAID.includes(o.status);
+  if (o.payment.method !== 'pix') return paid ? o.payment.paidAt : undefined;
+  if (o.status === 'pix_pending') return o.payment.pixCode ? o.payment.txAt ?? o.createdAt : undefined;
+  return paid ? o.payment.txAt ?? o.payment.paidAt ?? o.createdAt : undefined;
+}
+const canSend = (o: Order | undefined, now = Date.now()): o is Order => {
+  if (!o?.ad?.ua || o.metaSentAt) return false;
+  const at = countedAt(o);
+  return !!at && now - +new Date(at) < MAX_AGE;
+};
 
-/** Avisa a compra paga. Uma vez por pedido; se falhar, as tarefas automáticas tentam de novo. */
+/** Avisa a compra. Uma vez por pedido; se falhar no Pix gerado, tenta de novo quando o pedido for pago. */
 export async function sendPurchase(id: string) {
   const cfg = await DB.config.get();
-  if (!capiReady(cfg) || cfg.pixel.events.Purchase === false) return;
+  if (!capiReady(cfg)) return;
   const o = await DB.orders.get(id);
   if (!canSend(o)) return;
   const r = await post(cfg, {
-    ...baseEvent(cfg), event_name: 'Purchase', event_id: `purchase-${o.id}`, event_time: Math.floor(+new Date(o.payment.paidAt!) / 1000),
+    ...baseEvent(cfg), event_name: 'Purchase', event_id: `purchase-${o.id}`, event_time: Math.floor(+new Date(countedAt(o)!) / 1000),
     user_data: userData(o),
     custom_data: { value: o.total, currency: 'BRL', order_id: o.id, content_type: 'product', content_ids: o.items.map((i) => i.sku), num_items: o.items.reduce((n, i) => n + i.qty, 0) },
   });
@@ -74,7 +86,8 @@ export async function sendPurchase(id: string) {
   return r;
 }
 
-/** Compras que não chegaram ao Meta na hora (sem resposta, token vencido). Para na primeira falha. */
+/** Compras de pedidos pagos que não chegaram ao Meta na hora (sem resposta, token vencido). Para na primeira falha.
+ * Pix em aberto não entra aqui de propósito: senão, Pix antigos não pagos seriam enviados todos de uma vez. */
 export async function retryPurchases(stop: () => boolean) {
   if (!capiReady(await DB.config.get())) return;
   for (const s of ['paid', 'shipped', 'delivered'] as const)

@@ -4,7 +4,7 @@ import { useCart, FALLBACK_IMG, useAddress, currentAddress, addressComplete as i
 import { ShopLink as Link } from '@/components/ShopLink';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { adInfo, track, onOrderPlaced, utmInfo } from '@/lib/pixel';
+import { adInfo, onPixGenerated, utmInfo } from '@/lib/pixel';
 import { countVisit, visitorId } from '@/lib/visit-client';
 import { priceOrder, brl, type PayMethod } from '@/lib/pricing';
 import { useShop } from '@/components/ShopContext';
@@ -85,17 +85,6 @@ export default function CheckoutPage() {
   }, [PRODUCT, lines]);
   const cuponsPix = Math.min(sumCoupons(PRODUCT, 'produto'), Math.round((PRODUCT.priceOthers - PRODUCT.pricePix) * 100) / 100);
 
-  useEffect(() => {
-    if (!items.length || !priced) return;
-    track('InitiateCheckout', {
-      value: priced.itemsTotal,
-      currency: 'BRL',
-      num_items: priced.units,
-      content_ids: items.map((i) => i.variantSku),
-      content_type: 'product',
-    });
-  }, []); // eslint-disable-line
-
   const hasItems = items.length > 0;
   useEffect(() => { if (hasItems) countVisit('checkout'); }, [hasItems]); // vale também para quem recarrega ou volta direto no checkout
 
@@ -129,7 +118,8 @@ export default function CheckoutPage() {
         if (j.code && j.code !== 'card') r.refresh(); // preço ou estoque mudou: atualiza os valores da tela
         return;
       }
-      void onOrderPlaced({ orderId: j.orderId, method, value: j.total, units: priced.units, contentIds: items.map((i) => i.variantSku) });
+      // 1 Pix gerado = 1 compra. Se o Pix não saiu agora, a compra conta na tela do Pix, quando o código for gerado.
+      if (method === 'pix' && j.view?.pixCode) void onPixGenerated({ id: j.orderId, total: j.total, units: priced.units, contentIds: items.map((i) => i.variantSku) });
       if (j.view) rememberOrder(j.view); // a tela do Pix abre já com o código
       placed = true;
       setDone(true);

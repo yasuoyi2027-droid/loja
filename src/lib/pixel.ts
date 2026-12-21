@@ -1,21 +1,22 @@
 'use client';
 // Pixels do Meta e do TikTok.
-// - A configuração (IDs e eventos ligados) vem de /api/config.
-// - Cada evento sai uma única vez por plataforma, com o nome que a plataforma espera.
+// - Os IDs vêm de /api/config.
+// - A loja manda só dois eventos: PageView (cada página) e Purchase (um por pedido, quando o Pix é gerado;
+//   no cartão, quando o pagamento é aprovado). O servidor manda o mesmo Purchase, com o mesmo ID, e o Meta conta um só.
 // - Tudo o que é disparado fica registrado em window.__asPixelLog para o modo de teste (?pixel_debug=1).
 
-export type PixelEvent = 'PageView' | 'ViewContent' | 'AddToCart' | 'InitiateCheckout' | 'AddPaymentInfo' | 'Purchase';
+export type PixelEvent = 'PageView' | 'Purchase';
 
-type PixelConfig = { metaId?: string; tiktokId?: string; events: Record<string, boolean> };
+type PixelConfig = { metaId?: string; tiktokId?: string };
 
 export type PixelLogEntry = {
   id: number;
   at: number;
   event: PixelEvent;
   data: Record<string, unknown>;
-  /** 'sent' enviado · 'off' evento desligado no painel · 'none' pixel não configurado */
-  meta: 'sent' | 'off' | 'none';
-  tiktok: 'sent' | 'off' | 'none';
+  /** 'sent' enviado · 'none' pixel não configurado */
+  meta: 'sent' | 'none';
+  tiktok: 'sent' | 'none';
   note?: string;
 };
 
@@ -34,8 +35,8 @@ export function loadPixelConfig(): Promise<PixelConfig> {
   if (!configPromise) {
     configPromise = fetch('/api/config', { cache: 'no-store' })
       .then((r) => r.json())
-      .then((j) => ({ metaId: j?.pixel?.metaId || '', tiktokId: j?.pixel?.tiktokId || '', events: j?.pixel?.events ?? {} }))
-      .catch(() => ({ events: {} }));
+      .then((j) => ({ metaId: j?.pixel?.metaId || '', tiktokId: j?.pixel?.tiktokId || '' }))
+      .catch(() => ({}));
   }
   return configPromise;
 }
@@ -60,6 +61,11 @@ function loadMeta(id: string) {
   s.src = 'https://connect.facebook.net/en_US/fbevents.js';
   document.head.appendChild(s);
   w.fbq('init', id);
+  // Só valem os eventos que a loja manda. Sem isto, o pixel dispara por conta própria o que estiver configurado no
+  // Gerenciador de Eventos (ex.: regra "clique em Fazer pedido = Purchase"), e a compra conta em dobro.
+  w.fbq('set', 'autoConfig', false, id);
+  w.fbq('optOut', id, 'ESTRuleEngine');
+  w.fbq('optOut', id, 'InferredEvents');
 }
 
 function loadTiktok(id: string) {
@@ -144,7 +150,7 @@ export function loadUtmify() {
 export function initPixels(): Promise<PixelConfig> {
   if (!bootPromise) {
     bootPromise = loadPixelConfig().then((cfg) => {
-      if (pixelOptedOut()) return { events: {} };
+      if (pixelOptedOut()) return {};
       if (isMetaId(cfg.metaId)) loadMeta(cfg.metaId!);
       if (isTiktokId(cfg.tiktokId)) loadTiktok(cfg.tiktokId!);
       return cfg;
@@ -175,35 +181,32 @@ export async function track(event: PixelEvent, data: Record<string, unknown> = {
   if (recent.size > 40) recent.clear();
   const cfg = await initPixels();
   const w = window as any;
-  const enabled = cfg.events[event] !== false;
   const hasMeta = isMetaId(cfg.metaId) && !!w.fbq;
   const hasTiktok = isTiktokId(cfg.tiktokId) && !!w.ttq;
 
-  if (enabled) {
-    try {
-      if (hasMeta) {
-        if (opts.eventId) w.fbq('track', event, data, { eventID: opts.eventId });
-        else w.fbq('track', event, data);
-      }
-      if (hasTiktok) {
-        if (event === 'PageView') w.ttq.page();
-        else {
-          const { content_ids, ...rest } = data as { content_ids?: string[] } & Record<string, unknown>;
-          const payload: Record<string, unknown> = { ...rest };
-          if (content_ids?.length) payload.contents = content_ids.map((id) => ({ content_id: id, content_type: 'product' }));
-          w.ttq.track(TIKTOK_NAME[event] ?? event, payload, opts.eventId ? { event_id: opts.eventId } : undefined);
-        }
-      }
-    } catch {
-      // um bloqueador de anúncios não pode derrubar a loja
+  try {
+    if (hasMeta) {
+      if (opts.eventId) w.fbq('track', event, data, { eventID: opts.eventId });
+      else w.fbq('track', event, data);
     }
+    if (hasTiktok) {
+      if (event === 'PageView') w.ttq.page();
+      else {
+        const { content_ids, ...rest } = data as { content_ids?: string[] } & Record<string, unknown>;
+        const payload: Record<string, unknown> = { ...rest };
+        if (content_ids?.length) payload.contents = content_ids.map((id) => ({ content_id: id, content_type: 'product' }));
+        w.ttq.track(TIKTOK_NAME[event] ?? event, payload, opts.eventId ? { event_id: opts.eventId } : undefined);
+      }
+    }
+  } catch {
+    // um bloqueador de anúncios não pode derrubar a loja
   }
 
   log({
     event,
     data,
-    meta: !isMetaId(cfg.metaId) ? 'none' : enabled ? 'sent' : 'off',
-    tiktok: !isTiktokId(cfg.tiktokId) ? 'none' : enabled ? 'sent' : 'off',
+    meta: isMetaId(cfg.metaId) ? 'sent' : 'none',
+    tiktok: isTiktokId(cfg.tiktokId) ? 'sent' : 'none',
     note: opts.note,
   });
 }
@@ -223,16 +226,5 @@ export async function trackPurchase(order: { id: string; total: number; units?: 
   );
 }
 
-/** Pedido registrado no checkout (Pix ou cartão), antes de o pagamento ser confirmado. */
-export async function onOrderPlaced(o: { orderId: string; method: 'pix' | 'card'; value: number; units: number; contentIds: string[] }) {
-  const cfg = await initPixels();
-  await track(
-    'AddPaymentInfo',
-    { value: o.value, currency: 'BRL', content_ids: o.contentIds, content_type: 'product', num_items: o.units, payment_method: o.method },
-    { eventId: `api-${o.orderId}` },
-  );
-  // opção do lojista: contar a compra já no Pix gerado (ver aviso em /admin/pixels)
-  if (o.method === 'pix' && cfg.events.PurchaseOnPixGenerated) {
-    await trackPurchase({ id: o.orderId, total: o.value, units: o.units, contentIds: o.contentIds }, 'Pix gerado, ainda não pago');
-  }
-}
+/** Pix gerado: é aqui que a compra conta, uma vez por pedido. Chamado no checkout e na tela do Pix (quando o código aparece). */
+export const onPixGenerated = (order: { id: string; total: number; units?: number; contentIds?: string[] }) => trackPurchase(order, 'Pix gerado');

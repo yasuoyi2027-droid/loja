@@ -12,7 +12,7 @@ import { UFS } from '@/data/products';
 import { dbMode } from '@/lib/sqlite';
 import { isAdmin } from '@/lib/auth';
 import { orderView } from '@/lib/order-view';
-import { cleanAd } from '@/lib/meta-capi';
+import { cleanAd, sendPurchase } from '@/lib/meta-capi';
 import { cleanUtm, sendUtmify, utmifyReady } from '@/lib/utmify';
 import { cleanVisitor, markVisit, visitOf } from '@/lib/visits';
 
@@ -124,6 +124,7 @@ export async function POST(req: Request) {
       } else await makePix(id, origin).catch((e) => console.error('[checkout] pix', id, e)); // o pedido já existe: o cliente gera o Pix na página dele
     }
     after(() => sendUtmify(id).catch((e) => console.error('[utmify]', e)));
+    after(() => sendPurchase(id).catch((e) => console.error('[meta]', e))); // 1 Pix gerado = 1 compra; sem Pix ainda, não envia
     after(async () => { const o = await DB.orders.get(id); if (o?.status === 'pix_pending') await notifyNewOrder(o); });
     return NextResponse.json({ ok: true, orderId: id, total: order.total, trackingCode: order.trackingCode, view: await orderView((await DB.orders.get(id)) ?? order, cfg) });
   } catch (e) {

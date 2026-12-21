@@ -6,7 +6,6 @@ import { useShop } from './ShopContext';
 import { useCart, useUi } from '@/lib/store';
 import { Price } from './Price';
 import { brl, MAX_QTY_PER_LINE } from '@/lib/pricing';
-import { track } from '@/lib/pixel';
 import { I } from './icons';
 
 export function VariantSheet() {
@@ -38,14 +37,6 @@ export function VariantSheet() {
       priceOthers: PRODUCT.priceOthers,
       priceFrom: PRODUCT.priceFrom,
       qty: amount,
-    });
-    await track('AddToCart', {
-      value: Math.round(price * amount * 100) / 100,
-      currency: 'BRL',
-      content_ids: [variant.sku],
-      content_type: 'product',
-      num_items: amount,
-      content_name: PRODUCT.title,
     });
     close();
     r.push('/carrinho'); // os dois botões levam ao carrinho

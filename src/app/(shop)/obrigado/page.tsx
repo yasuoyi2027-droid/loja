@@ -31,9 +31,9 @@ function ObrigadoInner() {
     if (toPay) r.replace(`/pagamento?order=${encodeURIComponent(orderId)}`);
   }, [toPay, orderId, r]);
 
-  // Purchase: só com o pagamento confirmado, com o valor real, uma única vez por pedido
+  // Purchase aqui só no cartão (pagamento aprovado). No Pix a compra já contou quando o código foi gerado.
   useEffect(() => {
-    if (!order || !['paid', 'shipped', 'delivered'].includes(order.status)) return;
+    if (!order || order.method === 'pix' || !['paid', 'shipped', 'delivered'].includes(order.status)) return;
     trackPurchase({ id: order.id, total: order.total, units: order.units });
   }, [order?.status]); // eslint-disable-line
 
