@@ -22,7 +22,7 @@ export function pixGateways(cfg: Config): GatewayId[] {
 /** A chave do gateway que gerou a cobrança ainda está salva? Trocar de gateway não impede de conferir os pedidos antigos. */
 export const canCheck = (cfg: Config, g: GatewayId = 'ironpay') =>
   g === 'paradise' ? !!cfg.gateway.paradiseKey
-  : g === 'fruitfy' ? !!(cfg.gateway.fruitfyToken && cfg.gateway.fruitfyStore && cfg.gateway.fruitfyProduct)
+  : g === 'fruitfy' ? !!(cfg.gateway.fruitfyToken && cfg.gateway.fruitfyStore)
   : !!cfg.gateway.secretKey;
 
 const mod = (g: GatewayId) => (g === 'paradise' ? paradise : g === 'fruitfy' ? fruitfy : ironpay);

@@ -1,6 +1,7 @@
 // API da Fruitfy (https://dash.fruitfy.io/api/docs/reference). Só Pix. Valores em centavos.
 // A doc não mostra o corpo da resposta ao criar a cobrança: o código Pix é achado pelo formato
 // (copia e cola do Pix sempre começa com "000201"), não por um nome de campo que poderia mudar.
+import { createHash } from 'node:crypto';
 import { DB, type Order } from './db';
 import { cents, GatewayError, stateOf, type Tx } from './tx';
 
@@ -81,6 +82,20 @@ function expiry(v: unknown) {
 
 const digits = (v?: string) => (v || '').replace(/\D/g, '');
 
+/** UUID estável (formato v5) a partir de uma semente — o produto é gerado via API, só precisa de um UUID válido.
+ * Mesma loja => mesmo UUID, então as vendas ficam agrupadas num só produto no painel da Fruitfy. */
+function stableUuid(seed: string): string {
+  const h = createHash('sha1').update(seed).digest('hex');
+  const y = ((parseInt(h[16], 16) & 0x3) | 0x8).toString(16);
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-${y}${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
+
+/** O id do item: usa o UUID do produto se o lojista colou um válido; senão gera um UUID estável. */
+function itemId(cfg: { fruitfyProduct?: string; fruitfyStore?: string }): string {
+  const p = (cfg.fruitfyProduct || '').trim();
+  return UUID_RE.test(p) ? p : stableUuid(`fruitfy-produto:${cfg.fruitfyStore || 'loja'}`);
+}
+
 /** Gera o Pix. O comprador e o valor do pedido vão na cobrança; o produto é o cadastrado na Fruitfy.
  * A Fruitfy não recebe endereço de aviso por cobrança (o webhook é cadastrado no painel dela), então o postback é ignorado. */
 export async function createTx(o: Order, _postbackUrl?: string): Promise<Tx> {
@@ -92,7 +107,7 @@ export async function createTx(o: Order, _postbackUrl?: string): Promise<Tx> {
     email: o.customer.email,
     phone: phone.length <= 11 ? `55${phone}` : phone, // a Fruitfy espera com o código do país
     cpf: digits(o.customer.cpf),
-    items: [{ id: cfg.fruitfyProduct || '', value: amount, quantity: 1 }],
+    items: [{ id: itemId(cfg), value: amount, quantity: 1 }],
     ...(o.utmify?.utm ? { utm: utmObject(o) } : {}),
   };
   const j = await call('POST', '/pix/charge', body, 15_000);
