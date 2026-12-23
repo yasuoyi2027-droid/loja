@@ -1,5 +1,6 @@
 // Envio pelo Resend. Os textos e o visual ficam em email-templates.ts.
 import { DB, type Config } from './db';
+import { alertOwner } from './telegram';
 import type { Mail, Sender } from './email-templates';
 
 export type SendResult = { ok: boolean; reason?: 'no-api-key' | 'rejected' | 'exception'; detail?: string; from?: string };
@@ -58,5 +59,6 @@ export async function sendEmail(to: string, mail: Mail): Promise<SendResult> {
     // só passa para o próximo remetente quando o problema é o domínio
     if (!/domain|verif/i.test(last.detail || '')) break;
   }
+  alertOwner({ kind: 'site', key: 'email', min: 2, minutes: 60, title: '🟡 E-mails não estão saindo', lines: [last.detail || 'O Resend recusou o envio.'] });
   return last;
 }

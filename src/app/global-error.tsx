@@ -1,5 +1,9 @@
 'use client';
-export default function GlobalError({ reset }: { error: Error; reset: () => void }) {
+import { useEffect } from 'react';
+import { reportError } from '@/lib/report-error';
+
+export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  useEffect(() => reportError(error), [error]);
   return (
     <html lang="pt-BR">
       <body style={{ fontFamily: 'sans-serif', textAlign: 'center', padding: '20vh 24px' }}>

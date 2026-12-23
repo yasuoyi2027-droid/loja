@@ -2,6 +2,7 @@
 // Só entram pedidos feitos depois de o token ser salvo em Pixels.
 import { DB, type Config, type Order } from './db';
 import { kvGet, kvSet, withLock } from './sqlite';
+import { alertOwner } from './telegram';
 
 const API = () => `${process.env.UTMIFY_BASE_URL || 'https://api.utmify.com.br'}/api-credentials/orders`;
 const DAY = 864e5;
@@ -90,7 +91,10 @@ export async function sendUtmify(id: string) {
       last = await post(token, payload(o, sale, cfg));
       if (last.ok) await DB.orders.change(id, (c) => ({ utmify: { ...c.utmify, sent: sale } }));
       await kvSet('utmify', { at: new Date().toISOString(), ok: last.ok, order: id, sale, error: last.error } satisfies UtmifyStatus);
-      if (!last.ok) break;
+      if (!last.ok) {
+        alertOwner({ kind: 'site', key: 'utmify', min: 2, minutes: 60, title: '🟡 Venda não chegou à UTMify', lines: [last.error || 'sem detalhe', 'A loja tenta de novo sozinha.'] });
+        break;
+      }
     }
     return last;
   });

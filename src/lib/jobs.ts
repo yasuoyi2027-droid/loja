@@ -13,6 +13,7 @@ import { syncPayment } from './payments';
 import { canCheck } from './gateway';
 import { createBackup, listBackups } from './backup';
 import { cleanLimits } from './ratelimit';
+import { deliverAlert } from './telegram';
 import { cleanVisits } from './visits';
 import { dbMode, tryLock } from './sqlite';
 
@@ -114,7 +115,10 @@ export async function runJobsIfDue() {
   const now = Date.now();
   if (dbMode() === 'none' || now < (g.__lojaNext ?? 0)) return;
   g.__lojaNext = now + EVERY - 20_000;
-  try { if (await tryLock('tarefas', EVERY - 20_000)) await runJobs(); } catch (e) { console.error('[tarefas]', e); }
+  try { if (await tryLock('tarefas', EVERY - 20_000)) await runJobs(); } catch (e) {
+    console.error('[tarefas]', e);
+    await deliverAlert({ kind: 'site', key: 'tarefas', minutes: 60, title: '🟡 Tarefas automáticas com erro', lines: [e instanceof Error ? e.message : 'sem detalhe'] });
+  }
 }
 
 export function startJobs() {

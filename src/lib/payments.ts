@@ -5,8 +5,10 @@ import { tooMany } from './ratelimit';
 import { confirmPayment, setOrderStatus } from './orders';
 import { createTx, type Card } from './ironpay';
 import { canCheck, createPix, GATEWAY_LABEL, getTx, healthyFirst, noteGateway, pixGateways, type GatewayId } from './gateway';
+import { alertOwner } from './telegram';
 import { cents, GatewayError, type Tx } from './tx';
 
+const money = (n: number) => `R$ ${n.toFixed(2).replace('.', ',')}`;
 const PIX_LIFE = 24 * 3_600_000; // validade do Pix quando o gateway não informa
 
 /**
@@ -36,6 +38,7 @@ async function settle(id: string, tx: Tx) {
   const o = await DB.orders.get(id);
   if (!o || tx.state !== 'paid') return;
   if (tx.amount < cents(o.total)) {
+    alertOwner({ kind: 'pix', key: 'menor:' + id, minutes: 24 * 60, title: '⚠️ Pagamento menor que o pedido', lines: [`Pedido ${id}: vale ${money(o.total)} e entrou ${money(tx.amount / 100)}.`, 'Não foi marcado como pago. Confira antes de enviar.'] });
     await patchPayment(id, { txError: `${GATEWAY_LABEL[o.payment.gateway ?? 'ironpay']} confirmou um valor menor que o do pedido (${(tx.amount / 100).toFixed(2).replace('.', ',')}). Confira antes de enviar.` });
     return;
   }
@@ -71,6 +74,7 @@ export const makePix = (id: string, origin: string) => inLine(id, async () => {
       continue; // tenta no outro gateway
     }
     await noteGateway(g);
+    if (errors.length) alertOwner({ kind: 'pix', key: 'reserva', title: `🟡 Um gateway falhou, a ${GATEWAY_LABEL[g]} gerou o Pix`, lines: [`Pedido ${id}, ${money(o.total)}. O cliente recebeu o Pix.`, ...errors] });
     const cur = (await DB.orders.get(id))!.payment;
     await patchPayment(id, {
       gateway: g, txHash: tx.hash, txAt: new Date().toISOString(), txExpires: tx.expires, txStatus: tx.state, txError: '', pixCode: tx.pixCode,
@@ -79,6 +83,7 @@ export const makePix = (id: string, origin: string) => inLine(id, async () => {
     await settle(id, tx);
     return;
   }
+  alertOwner({ kind: 'pix', key: 'sem-pix', title: '🔴 Cliente ficou sem Pix', lines: [`Pedido ${id}, ${money(o.total)}.`, ...errors] });
   await patchPayment(id, { txError: errors.join(' ') });
 });
 
@@ -103,6 +108,7 @@ export const chargeCard = (id: string, card: Card, origin: string) => inLine(id,
     const kind = e instanceof GatewayError ? e.kind : 'unknown';
     const msg = e instanceof GatewayError ? e.message : 'Falha ao cobrar o cartão.';
     console.error('[ironpay] cartão', id, msg);
+    alertOwner({ kind: 'pix', key: 'cartao', title: '🔴 Erro ao cobrar no cartão', lines: [`Pedido ${id}, ${money(o.total)}.`, msg] });
     if (kind === 'unknown') {
       await patchPayment(id, { gateway: 'ironpay', txError: `${msg} A cobrança pode ter sido feita: procure o pedido no painel da IronPay antes de confirmar ou cancelar.` });
       return { ok: true };
@@ -144,5 +150,10 @@ export const syncPayment = (id: string) => inLine(id, () => syncNow(id));
 export async function syncSoft(o: Order) {
   if (o.status !== 'pix_pending' || !o.payment.txHash || !canCheck(await DB.config.get(), o.payment.gateway)) return;
   if (await tooMany('consulta:' + o.id, 1, 10_000)) return;
-  await syncPayment(o.id).catch((e) => console.error(`[${o.payment.gateway ?? 'ironpay'}] consulta`, o.id, e instanceof GatewayError ? e.message : 'falhou'));
+  await syncPayment(o.id).catch((e) => {
+    const why = e instanceof GatewayError ? e.message : 'falhou';
+    console.error(`[${o.payment.gateway ?? 'ironpay'}] consulta`, o.id, why);
+    // uma falha solta é normal e a loja confere de novo; várias seguidas atrasam a confirmação dos pagos
+    alertOwner({ kind: 'pix', key: 'consulta:' + (o.payment.gateway ?? 'ironpay'), min: 5, title: `🟡 A ${GATEWAY_LABEL[o.payment.gateway ?? 'ironpay']} não está confirmando pagamentos`, lines: ['Pedido pago pode demorar a virar “Pago”.', why] });
+  });
 }

@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import { db, kvGet, kvSet, tx } from './sqlite';
 import { checkTotp, newTotpSecret, otpauthUrl } from './totp';
 import { clearHits, clientIp, hit, unhit } from './ratelimit';
+import { alertOwner, deviceOf } from './telegram';
 
 const COOKIE = 'as_admin';
 const MAX_AGE = 60 * 60 * 8; // 8h
@@ -52,6 +53,12 @@ async function passwordOk(pw: string) {
 
 /* ───────────── Registro de atividade ───────────── */
 
+/** Ações no painel que o dono recebe no Telegram. */
+const SENSITIVE: Record<string, string> = {
+  secret: '🔑 Chave alterada no painel', password: '🔑 Senha do painel trocada', 'totp-off': '🔑 Autenticador desligado',
+  'recovery-used': '🔑 Entraram com código de recuperação', 'backup-download': '🔑 Cópia de segurança baixada',
+};
+
 export async function audit(kind: string, detail = '', ip = '') {
   const last = await db.get<{ id: number; at: number; kind: string; detail: string; ip: string }>('SELECT id, at, kind, detail, ip FROM audit ORDER BY id DESC LIMIT 1');
   // repetição em sequência vira contador, para tentativas em massa não apagarem o histórico
@@ -61,6 +68,8 @@ export async function audit(kind: string, detail = '', ip = '') {
     await db.run('INSERT INTO audit (at, kind, detail, ip) VALUES (?, ?, ?, ?)', Date.now(), kind, detail.slice(0, 200), ip);
     await db.run('DELETE FROM audit WHERE id <= (SELECT MAX(id) FROM audit) - 1000');
   }
+  const title = SENSITIVE[kind];
+  if (title) alertOwner({ kind: 'login', key: `${kind}:${detail}`.slice(0, 80), title, lines: [detail, 'Se não foi você, troque a senha do painel agora.', `IP ${ip}`] });
 }
 export async function auditHere(kind: string, detail = '') { await audit(kind, detail, clientIp(await headers())); }
 export const auditList = (limit = 60) => db.all('SELECT id, at, kind, detail, ip, n FROM audit ORDER BY id DESC LIMIT ?', limit);
@@ -123,7 +132,14 @@ export async function login(password: string, code: string): Promise<Check> {
   const h = await headers();
   const ip = clientIp(h);
   const res = await verify(password, code, ip);
-  if (!res.ok) return res;
+  const from = [`IP ${ip}`, `Aparelho: ${deviceOf(h.get('user-agent') || '')}`];
+  if (!res.ok) {
+    if (res.status === 429) alertOwner({ kind: 'login', key: 'bloqueio', title: '🔴 Entrada no painel bloqueada', lines: ['Muitas tentativas seguidas. Bloqueado por 10 minutos.', ...from] });
+    else if (!res.need) alertOwner({ kind: 'login', key: 'senha', title: '⚠️ Tentativa de entrar no painel', lines: ['Senha errada.', ...from] });
+    else if (code.trim()) alertOwner({ kind: 'login', key: 'codigo', title: '🔴 Senha certa, código errado', lines: ['Se não foi você, troque a senha do painel agora.', ...from] });
+    return res;
+  }
+  alertOwner({ kind: 'login', key: 'entrou:' + ip, minutes: 1, title: '🔓 Entraram no painel', lines: ['Se não foi você, troque a senha e desconecte os aparelhos em Segurança.', ...from] });
   const t = crypto.randomBytes(32).toString('base64url');
   const now = Date.now();
   await db.run('DELETE FROM sessions WHERE expires_at < ?', now);

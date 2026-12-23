@@ -106,6 +106,7 @@ export type Config = {
     inboundKeyHash?: string; // chave que o seu sistema usa para falar com a loja (só o hash é guardado)
     inboundKeyHint?: string;
   };
+  alerts: { telegramToken?: string; telegramChat?: string; telegramName?: string; pix: boolean; login: boolean; site: boolean }; // avisos ao dono pelo Telegram
   delivery: { options: DeliveryOption[] };
   store: {
     name: string;
@@ -237,6 +238,7 @@ export const DEFAULT_CONFIG: Config = {
     progressDays: 7,
   },
   carrier: { name: 'Transportadora RN', baseUrl: '', apiKey: '', totalDays: 45, autoShip: true, autoShipHour: 18, cnpj: '00021607000158', address: 'Rua Padre Taddei, 10 - Pari, São Paulo - SP, 03028-020', phone: '11972182122', sacEmail: 'sac@transportadorarns.shop', domain: 'transportadorarns.shop', domainOn: false, inboundKeyHash: '', inboundKeyHint: '' },
+  alerts: { telegramToken: '', telegramChat: '', telegramName: '', pix: true, login: true, site: true },
   delivery: { options: DEFAULT_OPTIONS },
   store: {
     name: 'AchadinhoShow',
@@ -350,6 +352,7 @@ export const DB = {
         gateway: { ...D.gateway, ...c.gateway },
         email: { ...D.email, ...c.email, templates: { ...D.email.templates, ...(c.email?.templates ?? {}) } },
         carrier: { ...D.carrier, ...c.carrier },
+        alerts: { ...D.alerts, ...c.alerts },
         delivery: { options: structuredClone(c.delivery?.options?.length ? c.delivery.options : D.delivery.options) },
         store,
       };
@@ -362,6 +365,7 @@ export const DB = {
           gateway: { ...curr.gateway, ...patch.gateway },
           email: { ...curr.email, ...patch.email, templates: { ...curr.email.templates, ...(patch.email?.templates ?? {}) } },
           carrier: { ...curr.carrier, ...patch.carrier },
+          alerts: { ...curr.alerts, ...patch.alerts },
           delivery: { ...curr.delivery, ...patch.delivery },
           store: { ...curr.store, ...patch.store },
         };

@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import net from 'node:net';
 import { DB, type Config, type Order } from './db';
 import { kvGet, kvSet } from './sqlite';
+import { alertOwner } from './telegram';
 
 const API = () => `${process.env.META_BASE_URL || 'https://graph.facebook.com'}/v25.0`;
 const MAX_AGE = 6 * 864e5; // o Meta recusa evento com mais de 7 dias
@@ -83,6 +84,7 @@ export async function sendPurchase(id: string) {
   // enviado: o IP e os dados do navegador não servem para mais nada e saem do pedido
   if (r.ok) await DB.orders.update(id, { metaSentAt: new Date().toISOString(), ad: undefined });
   await kvSet('meta-capi', { at: new Date().toISOString(), ok: r.ok, error: r.error } satisfies CapiStatus);
+  if (!r.ok) alertOwner({ kind: 'site', key: 'meta', min: 2, minutes: 60, title: '🟡 Compra não chegou ao Meta pelo servidor', lines: [r.error || 'sem detalhe'] });
   return r;
 }
 

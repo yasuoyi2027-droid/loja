@@ -14,6 +14,7 @@ import { isAdmin } from '@/lib/auth';
 import { orderView } from '@/lib/order-view';
 import { cleanAd, sendPurchase } from '@/lib/meta-capi';
 import { cleanUtm, sendUtmify, utmifyReady } from '@/lib/utmify';
+import { alertOwner } from '@/lib/telegram';
 import { cleanVisitor, markVisit, visitOf } from '@/lib/visits';
 
 export const maxDuration = 60; // o banco pode demorar até 45 s para aprovar um cartão
@@ -121,8 +122,11 @@ export async function POST(req: Request) {
       if (method === 'card') {
         const r = await chargeCard(id, card, origin);
         if (!r.ok) return NextResponse.json({ ok: false, code: 'card', error: r.error }, { status: 402 });
-      } else await makePix(id, origin).catch((e) => console.error('[checkout] pix', id, e)); // o pedido já existe: o cliente gera o Pix na página dele
-    }
+      } else await makePix(id, origin).catch((e) => { // o pedido já existe: o cliente gera o Pix na página dele
+        console.error('[checkout] pix', id, e);
+        alertOwner({ kind: 'pix', key: 'pix-erro', title: '🔴 Erro ao gerar o Pix', lines: [`Pedido ${id}.`, e instanceof Error ? e.message : 'sem detalhe'] });
+      });
+    } else alertOwner({ kind: 'pix', key: 'sem-gateway', title: '🔴 Pedido sem cobrança', lines: [`Pedido ${id}.`, 'Nenhum gateway com chave salva. Veja em Pagamento, no painel.'] });
     after(() => sendUtmify(id).catch((e) => console.error('[utmify]', e)));
     after(() => sendPurchase(id).catch((e) => console.error('[meta]', e))); // 1 Pix gerado = 1 compra; sem Pix ainda, não envia
     after(async () => { const o = await DB.orders.get(id); if (o?.status === 'pix_pending') await notifyNewOrder(o); });
@@ -132,6 +136,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, code: 'stock', error: e.left > 0 ? `Só restam ${e.left} unidades do modelo ${e.variant}. Ajuste a quantidade no carrinho.` : `O modelo ${e.variant} acabou de esgotar. Escolha outro para continuar.` }, { status: 409 });
     }
     console.error('[checkout]', e);
+    alertOwner({ kind: 'site', key: 'checkout', title: '🔴 Erro no checkout', lines: ['O cliente não conseguiu fechar o pedido.', e instanceof Error ? e.message : 'sem detalhe'] });
     return NextResponse.json({ ok: false, error: 'Não foi possível registrar o pedido. Tente novamente.' }, { status: 500 });
   }
 }

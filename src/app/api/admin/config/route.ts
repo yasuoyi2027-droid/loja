@@ -16,6 +16,7 @@ const publicView = (c: Config) => ({
   pixel: { ...c.pixel, metaToken: mask(c.pixel.metaToken), utmifyToken: mask(c.pixel.utmifyToken) },
   gateway: { ...c.gateway, secretKey: mask(c.gateway.secretKey), paradiseKey: mask(c.gateway.paradiseKey), fruitfyToken: mask(c.gateway.fruitfyToken), atomicfyKey: mask(c.gateway.atomicfyKey), webhookSecret: mask(c.gateway.webhookSecret) },
   email: { ...c.email, resendApiKey: mask(c.email.resendApiKey) },
+  alerts: { ...c.alerts, telegramToken: mask(c.alerts.telegramToken) },
   carrier: { ...c.carrier, apiKey: mask(c.carrier.apiKey), inboundKeyHash: undefined },
 });
 
@@ -129,6 +130,16 @@ function clean(body: any, cur: Config, host: string) {
       apiKey: track('chave da transportadora', secret(c.apiKey, cur.carrier.apiKey, 'Chave da API'), cur.carrier.apiKey),
     };
   }
+  if (body.alerts) {
+    const a = body.alerts;
+    const telegramToken = secret(a.telegramToken, cur.alerts.telegramToken, 'Token do bot');
+    if (telegramToken && !/^\d{5,15}:[\w-]{30,80}$/.test(telegramToken)) throw new Invalid('Token do bot inválido: copie ele inteiro do BotFather. Ex.: 123456789:AAE…');
+    const sameBot = telegramToken === cur.alerts.telegramToken; // bot novo: a conversa precisa ser ligada de novo
+    out.alerts = {
+      telegramToken: track('token do Telegram', telegramToken, cur.alerts.telegramToken), pix: bool(a.pix), login: bool(a.login), site: bool(a.site),
+      ...(sameBot ? {} : { telegramChat: '', telegramName: '' }),
+    };
+  }
   if (body.delivery) {
     const list: unknown[] = Array.isArray(body.delivery.options) ? body.delivery.options : [];
     if (list.length > 10) throw new Invalid('No máximo 10 opções de entrega.');
@@ -180,7 +191,7 @@ export async function POST(req: Request) {
   try {
     const { out, changedSecrets } = clean(body, await DB.config.get(), requestHost(req.headers));
     const next = await DB.config.patch(out);
-    const names: Record<string, string> = { pixel: 'pixels', gateway: 'pagamento', email: 'e-mails', carrier: 'transportadora', delivery: 'entrega', store: 'loja' };
+    const names: Record<string, string> = { pixel: 'pixels', gateway: 'pagamento', email: 'e-mails', carrier: 'transportadora', alerts: 'avisos no Telegram', delivery: 'entrega', store: 'loja' };
     await auditHere('config', Object.keys(out).map((k) => names[k]).join(', '));
     for (const c of changedSecrets) await auditHere('secret', c);
     return NextResponse.json({ ok: true, config: publicView(next) });
