@@ -25,7 +25,7 @@ export const livePix = (o: Order) => (o.payment.pixCode && o.payment.txStatus !=
 /** Cobrança guardada na lista de anteriores, com o gateway de onde veio (IronPay fica sem prefixo). */
 const pack = (p: Order['payment']) => (p.gateway && p.gateway !== 'ironpay' ? `${p.gateway}:${p.txHash}` : p.txHash!);
 const unpack = (v: string): [GatewayId, string] => {
-  for (const g of ['paradise', 'fruitfy'] as const) if (v.startsWith(`${g}:`)) return [g, v.slice(g.length + 1)];
+  for (const g of ['paradise', 'fruitfy', 'atomicfy'] as const) if (v.startsWith(`${g}:`)) return [g, v.slice(g.length + 1)];
   return ['ironpay', v];
 };
 

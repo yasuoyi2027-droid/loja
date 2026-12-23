@@ -3,13 +3,14 @@ import type { Config, Order } from './db';
 import * as ironpay from './ironpay';
 import * as paradise from './paradise';
 import * as fruitfy from './fruitfy';
+import * as atomicfy from './atomicfy';
 import { kvGet, kvSet } from './sqlite';
 
 export type GatewayId = NonNullable<Order['payment']['gateway']>;
-export const GATEWAY_LABEL: Record<GatewayId, string> = { ironpay: 'IronPay', paradise: 'Paradise', fruitfy: 'Fruitfy' };
+export const GATEWAY_LABEL: Record<GatewayId, string> = { ironpay: 'IronPay', paradise: 'Paradise', fruitfy: 'Fruitfy', atomicfy: 'AtomicfyPag' };
 
 /** Gateways que cobram sozinhos na loja (geram Pix e confirmam), na ordem fixa da reserva. */
-export const AUTO_GATEWAYS: readonly GatewayId[] = ['ironpay', 'paradise', 'fruitfy'];
+export const AUTO_GATEWAYS: readonly GatewayId[] = ['ironpay', 'paradise', 'fruitfy', 'atomicfy'];
 
 /** Gateways que podem gerar o Pix, na ordem: o escolhido no painel e, se a reserva estiver ligada, os outros que tiverem chave. */
 export function pixGateways(cfg: Config): GatewayId[] {
@@ -23,9 +24,10 @@ export function pixGateways(cfg: Config): GatewayId[] {
 export const canCheck = (cfg: Config, g: GatewayId = 'ironpay') =>
   g === 'paradise' ? !!cfg.gateway.paradiseKey
   : g === 'fruitfy' ? !!(cfg.gateway.fruitfyToken && cfg.gateway.fruitfyStore)
+  : g === 'atomicfy' ? !!cfg.gateway.atomicfyKey
   : !!cfg.gateway.secretKey;
 
-const mod = (g: GatewayId) => (g === 'paradise' ? paradise : g === 'fruitfy' ? fruitfy : ironpay);
+const mod = (g: GatewayId) => (g === 'paradise' ? paradise : g === 'fruitfy' ? fruitfy : g === 'atomicfy' ? atomicfy : ironpay);
 export const createPix = (g: GatewayId, o: Order, postbackUrl: string) => mod(g).createTx(o, postbackUrl);
 export const getTx = (g: GatewayId = 'ironpay', hash: string) => mod(g).getTx(hash);
 

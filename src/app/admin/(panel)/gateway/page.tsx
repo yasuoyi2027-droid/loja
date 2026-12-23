@@ -11,6 +11,7 @@ const PROVIDERS = [
   { v: 'ironpay', l: 'IronPay' },
   { v: 'paradise', l: 'Paradise' },
   { v: 'fruitfy', l: 'Fruitfy' },
+  { v: 'atomicfy', l: 'AtomicfyPag' },
   { v: 'mercadopago', l: 'Mercado Pago' },
   { v: 'pagarme', l: 'Pagar.me' },
   { v: 'asaas', l: 'Asaas' },
@@ -27,7 +28,7 @@ export default function GatewayPage() {
   const [testing, setTesting] = useState(false);
   const [test, setTest] = useState<{ ok: boolean; name?: string; error?: string } | null>(null);
   const toast = useToast();
-  const [last, setLast] = useState<{ ironpay: Status; paradise: Status; fruitfy: Status } | null>(null);
+  const [last, setLast] = useState<{ ironpay: Status; paradise: Status; fruitfy: Status; atomicfy: Status } | null>(null);
   useEffect(() => setOrigin(window.location.origin), []);
   useEffect(() => { api('/api/admin/gateway-test').then((j) => { if (j.ok) setLast(j); }); }, []);
 
@@ -36,10 +37,11 @@ export default function GatewayPage() {
   const iron = g.provider === 'ironpay';
   const paradise = g.provider === 'paradise';
   const fruitfy = g.provider === 'fruitfy';
-  const auto = iron || paradise || fruitfy; // cobram sozinhos na loja
-  const pixOnly = paradise || fruitfy; // não cobram cartão
-  const name = paradise ? 'Paradise' : fruitfy ? 'Fruitfy' : 'IronPay';
-  const key = paradise ? g.paradiseKey : fruitfy ? g.fruitfyToken : g.secretKey;
+  const atomicfy = g.provider === 'atomicfy';
+  const auto = iron || paradise || fruitfy || atomicfy; // cobram sozinhos na loja
+  const pixOnly = paradise || fruitfy || atomicfy; // não cobram cartão
+  const name = paradise ? 'Paradise' : fruitfy ? 'Fruitfy' : atomicfy ? 'AtomicfyPag' : 'IronPay';
+  const key = paradise ? g.paradiseKey : fruitfy ? g.fruitfyToken : atomicfy ? g.atomicfyKey : g.secretKey;
   const ready = auto && !!key && !dirty;
   const webhookUrl = `${cfg.store.siteUrl || origin}/api/webhook/pix`;
 
@@ -125,6 +127,12 @@ export default function GatewayPage() {
                 {g.fruitfyToken && g.fruitfyStore && !dirty && <Btn small variant="outline" icon={FlaskConical} busy={testing} onClick={testKey}>Testar a chave</Btn>}
                 {test && !dirty && <Notice tone={test.ok ? 'ok' : 'error'}>{test.ok ? `Chave certa. Conta: ${test.name}.` : test.error || 'Não foi possível testar a chave.'}</Notice>}
               </>
+            ) : atomicfy ? (
+              <>
+                <Field label="Chave secreta" type="password" value={g.atomicfyKey} placeholder="lgprod_sk_…" onChange={(v) => patch('gateway', { atomicfyKey: v.replace(/\s/g, '') })} hint="Na AtomicfyPag: Credenciais de API → Secret Key. Não precisa cadastrar produto nem webhook lá." />
+                {g.atomicfyKey && !dirty && <Btn small variant="outline" icon={FlaskConical} busy={testing} onClick={testKey}>Testar a chave</Btn>}
+                {test && !dirty && <Notice tone={test.ok ? 'ok' : 'error'}>{test.ok ? `Chave certa. Conta: ${test.name}.` : test.error || 'Não foi possível testar a chave.'}</Notice>}
+              </>
             ) : (
               <Field label={iron ? 'Token da API' : 'Chave secreta / access token'} type="password" value={g.secretKey} onChange={(v) => patch('gateway', { secretKey: v.trim() })} hint="Para trocar, apague o campo e cole a nova." />
             )}
@@ -159,11 +167,11 @@ export default function GatewayPage() {
         </Card>
 
         {auto && (() => {
-          const keyed = [!!g.secretKey, !!g.paradiseKey, !!(g.fruitfyToken && g.fruitfyStore && g.fruitfyProduct)].filter(Boolean).length;
+          const keyed = [!!g.secretKey, !!g.paradiseKey, !!(g.fruitfyToken && g.fruitfyStore && g.fruitfyProduct), !!g.atomicfyKey].filter(Boolean).length;
           return (
           <Card title="Mais de um gateway ao mesmo tempo" desc="Se um falhar, o cliente recebe o Pix por outro que tiver chave salva." icon={LifeBuoy} className="lg:col-span-2" action={<Pill tone={g.backup && keyed >= 2 ? 'ok' : 'warn'}>{!g.backup ? 'Desligada' : keyed >= 2 ? 'Reserva ligada' : 'Falta a chave de outro gateway'}</Pill>}>
             <div className="-my-1"><Toggle icon={LifeBuoy} label="Reserva automática" desc={`Primeiro a ${name}. Se ela não gerar o Pix, outro gateway com chave salva gera na hora, sem o cliente perceber.`} checked={!!g.backup} onChange={(v) => patch('gateway', { backup: v })} /></div>
-            {last && <div className="mt-3 space-y-2">{([['IronPay', last.ironpay], ['Paradise', last.paradise], ['Fruitfy', last.fruitfy]] as const).map(([label, s]) => s && (
+            {last && <div className="mt-3 space-y-2">{([['IronPay', last.ironpay], ['Paradise', last.paradise], ['Fruitfy', last.fruitfy], ['AtomicfyPag', last.atomicfy]] as const).map(([label, s]) => s && (
               <Notice key={label} tone={s.ok ? 'ok' : 'error'}>{s.ok ? `${label}: último Pix gerado em ${fmtDateTime(s.at)}.` : `${label}: não gerou o Pix em ${fmtDateTime(s.at)}. ${s.error ?? ''}`}</Notice>
             ))}</div>}
           </Card>

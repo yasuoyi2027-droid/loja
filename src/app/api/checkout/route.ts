@@ -41,7 +41,7 @@ export async function POST(req: Request) {
     if (method !== 'pix' && method !== 'card') {
       return NextResponse.json({ ok: false, error: 'Escolha um método de pagamento.' }, { status: 400 });
     }
-    if ((method === 'pix' && !cfg.gateway.pixEnabled) || (method === 'card' && (!cfg.gateway.cardOn || cfg.gateway.provider === 'paradise' || cfg.gateway.provider === 'fruitfy'))) {
+    if ((method === 'pix' && !cfg.gateway.pixEnabled) || (method === 'card' && (!cfg.gateway.cardOn || cfg.gateway.provider === 'paradise' || cfg.gateway.provider === 'fruitfy' || cfg.gateway.provider === 'atomicfy'))) {
       return NextResponse.json({ ok: false, error: 'Método de pagamento indisponível no momento.' }, { status: 400 });
     }
 

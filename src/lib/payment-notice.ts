@@ -26,6 +26,15 @@ export async function paradiseNotice(req: Request) {
   return res.status === 404 ? NextResponse.json({ ok: true, result: 'ignored' }) : res;
 }
 
+/** Aviso da AtomicfyPag: o pedido vem no endereço da cobrança ou, se o webhook foi cadastrado no painel dela, na referência.
+ * Ela avisa também quando a cobrança é criada, antes de a loja registrar o código: nesse caso não há nada a fazer. */
+export async function atomicfyNotice(req: Request) {
+  const direct = new URL(req.url).searchParams.get('pedido');
+  const body = direct ? null : await req.json().catch(() => null);
+  const res = await paymentNotice(direct || String(body?.data?.externalRef ?? '').slice(0, 120).split('-')[0]);
+  return res.status === 404 ? NextResponse.json({ ok: true, result: 'ignored' }) : res;
+}
+
 /** Aviso da Fruitfy: o webhook é cadastrado no painel dela e traz o UUID do pedido (order.id/uuid), não o número da loja.
  * Acho o pedido da loja pela cobrança (txHash) e confirmo consultando a API — o conteúdo do aviso não é confiável. */
 export async function fruitfyNotice(req: Request) {
