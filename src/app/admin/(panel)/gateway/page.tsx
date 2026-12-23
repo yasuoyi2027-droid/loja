@@ -43,6 +43,7 @@ export default function GatewayPage() {
   const name = paradise ? 'Paradise' : fruitfy ? 'Fruitfy' : atomicfy ? 'AtomicfyPag' : 'IronPay';
   const key = paradise ? g.paradiseKey : fruitfy ? g.fruitfyToken : atomicfy ? g.atomicfyKey : g.secretKey;
   const ready = auto && !!key && !dirty;
+  const keySaved = !!key && key.includes('•'); // chave já guardada volta do servidor coberta; mexer em outro campo não muda isso
   const webhookUrl = `${cfg.store.siteUrl || origin}/api/webhook/pix`;
 
   async function onSave() {
@@ -82,14 +83,16 @@ export default function GatewayPage() {
   return (
     <div>
       <PageHeader icon={CreditCard} title="Pagamento" desc="Métodos aceitos no checkout, credenciais do gateway e confirmação automática de pagamento.">
-        <Pill tone={ready ? 'ok' : 'warn'}>{ready ? `${name} configurada` : 'Cobrança automática não conectada'}</Pill>
+        <Pill tone={ready ? 'ok' : 'warn'}>{ready ? `${name} configurada` : auto && key ? 'Alterações não salvas' : 'Cobrança automática não conectada'}</Pill>
       </PageHeader>
 
       <div className="mb-4">
         {ready ? (
           <Notice tone="ok" title={`O checkout cobra pela ${name}`}>O Pix sai com QR Code e copia e cola{iron ? ', o cartão é cobrado à vista' : ''} e o pedido vira “Pago” sozinho.</Notice>
+        ) : auto && key ? (
+          <Notice tone="warn" title="Salve para aplicar">{keySaved ? `A chave da ${name} continua salva, não precisa colar de novo. ` : ''}Clique em Salvar para aplicar o que você mudou.</Notice>
         ) : auto ? (
-          <Notice tone="warn" title={dirty ? 'Salve para aplicar' : `Falta ${fruitfy ? 'o token da' : iron ? 'o token da' : 'a chave da'} ${name}`}>Cole {fruitfy ? 'o token e o Store-Id' : iron ? 'o token da API' : 'a chave secreta'} e salve. Até lá, o pedido entra como “Aguardando pagamento” e o cliente é orientado a falar com o suporte.</Notice>
+          <Notice tone="warn" title={`Falta ${fruitfy ? 'o token da' : iron ? 'o token da' : 'a chave da'} ${name}`}>Cole {fruitfy ? 'o token e o Store-Id' : iron ? 'o token da API' : 'a chave secreta'} e salve. Até lá, o pedido entra como “Aguardando pagamento” e o cliente é orientado a falar com o suporte.</Notice>
         ) : (
           <Notice tone="warn" title="Este provedor não tem cobrança automática na loja">
           Hoje o pedido entra como “Aguardando pagamento” e o cliente é orientado a falar com o suporte.
@@ -112,7 +115,7 @@ export default function GatewayPage() {
           )}
         </Card>
 
-        <Card title="Credenciais do gateway" desc="Guardadas só no servidor." icon={KeyRound} action={<Pill tone={key ? 'ok' : 'off'}>{key ? (dirty ? 'Salve para aplicar' : 'Chave salva') : 'Sem chave'}</Pill>}>
+        <Card title="Credenciais do gateway" desc="Guardadas só no servidor." icon={KeyRound} action={<Pill tone={key ? 'ok' : 'off'}>{key ? (keySaved ? 'Chave salva' : 'Salve para aplicar') : 'Sem chave'}</Pill>}>
           <div className="space-y-4">
             <Select label="Gateway principal" value={g.provider} onChange={(v) => patch('gateway', { provider: v })}>
               {PROVIDERS.map((p) => <option key={p.v} value={p.v}>{p.l}</option>)}
