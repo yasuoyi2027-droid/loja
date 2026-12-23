@@ -99,6 +99,12 @@ function Pagamento() {
             <div className="font-bold text-sm flex items-center gap-1.5"><I.Pix className="w-4 h-4" /> Pague com Pix</div>
             {order.pixQr && <img src={order.pixQr} alt="QR Code do Pix" width={200} height={200} className="mx-auto mt-3 w-[200px] h-[200px]" />}
             <div className="mt-3 text-[11px] break-all bg-gray-50 border rounded p-2 font-mono max-h-24 overflow-y-auto">{order.pixCode}</div>
+            {order.payee && (
+              <div className="mt-3 rounded bg-gray-50 border px-3 py-2.5 text-[12px] text-ink-soft leading-snug">
+                Recebedor: <strong className="text-ink break-words">{order.payee}</strong>
+                <span className="block mt-0.5">Este é o nome que aparece no app do seu banco ao confirmar o Pix.</span>
+              </div>
+            )}
             <button onClick={() => copy(order.pixCode!, 'pix')} className="mt-3 w-full bg-brand text-white font-bold py-2.5 rounded">{copied === 'pix' ? 'Código copiado!' : 'Copiar código Pix'}</button>
             <p className="text-[11px] text-ink-faint mt-2 text-center">O código vale {order.pixUntil ? `até ${untilText(order.pixUntil)}` : 'por 24 horas'}. Esta página atualiza sozinha quando o pagamento for confirmado.</p>
           </>

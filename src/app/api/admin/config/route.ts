@@ -88,6 +88,7 @@ function clean(body: any, cur: Config, host: string) {
       provider, offerHash: hashCode(g.offerHash, 'Código da oferta'), productHash: hashCode(g.productHash, 'Código do produto'), publicKey: text(g.publicKey, 400), pixEnabled: bool(g.pixEnabled), cardOn, backup: g.backup === undefined ? cur.gateway.backup : bool(g.backup),
       paradiseKey: track('chave da Paradise', paradiseKey, cur.gateway.paradiseKey),
       fruitfyToken: track('token da Fruitfy', fruitfyToken, cur.gateway.fruitfyToken), fruitfyStore, fruitfyProduct,
+      payeeName: g.payeeName === undefined ? cur.gateway.payeeName ?? '' : text(g.payeeName, 80),
       atomicfyKey: track('chave da AtomicfyPag', atomicfyKey, cur.gateway.atomicfyKey),
       secretKey: track('chave do gateway', secret(g.secretKey, cur.gateway.secretKey, 'Chave secreta'), cur.gateway.secretKey),
       webhookSecret: track('segredo do webhook', secret(g.webhookSecret, cur.gateway.webhookSecret, 'Segredo do webhook'), cur.gateway.webhookSecret),

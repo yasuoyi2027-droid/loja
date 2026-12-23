@@ -105,6 +105,11 @@ export default function GatewayPage() {
             <Toggle icon={QrCode} label="Pix" desc="QR Code e copia e cola na hora." checked={!!g.pixEnabled} onChange={(v) => patch('gateway', { pixEnabled: v })} />
             <Toggle icon={CreditCard} label="Cartão de crédito" desc={pixOnly ? `A ${name} só cobra no Pix: no checkout o cartão aparece como “Indisponível no momento”.` : g.cardOn ? 'À vista, pago na própria loja.' : 'Desligado: aparece no checkout como “Indisponível no momento”.'} checked={!!g.cardOn && !pixOnly} onChange={(v) => (pixOnly ? toast.show(`A ${name} só cobra no Pix.`, 'error') : patch('gateway', { cardOn: v }))} />
           </div>
+          {auto && (
+            <div className="border-t border-slate-100 mt-1 pt-4">
+              <Field label="Nome do recebedor do Pix" value={g.payeeName} maxLength={80} placeholder="Ex.: EMPRESA LTDA" onChange={(v) => patch('gateway', { payeeName: v })} hint={`Aparece na tela do Pix, acima de “Copiar código Pix”. Use o nome que o banco mostra ao pagar pela ${name} e atualize quando trocar. Em branco, a mensagem não aparece.`} />
+            </div>
+          )}
         </Card>
 
         <Card title="Credenciais do gateway" desc="Guardadas só no servidor." icon={KeyRound} action={<Pill tone={key ? 'ok' : 'off'}>{key ? (dirty ? 'Salve para aplicar' : 'Chave salva') : 'Sem chave'}</Pill>}>
