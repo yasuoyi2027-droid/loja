@@ -148,13 +148,18 @@ export function Field({
 }) {
   const [show, setShow] = useState(false);
   const secret = type === 'password';
+  // Chave de API não é senha: num campo do tipo senha, o navegador pode preencher sozinho a senha salva do painel por cima da
+  // chave. Por isso é texto coberto por bolinhas. Senhas de verdade informam o próprio autoComplete e seguem como senha.
+  const apiKey = secret && autoComplete === 'off';
   return (
     <label className="block">
       <Label>{label}</Label>
       <span className="relative block">
         {Ico && <Ico className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />}
         <input
-          type={secret ? (show ? 'text' : 'password') : type}
+          type={secret ? (show || apiKey ? 'text' : 'password') : type}
+          style={apiKey && !show ? ({ WebkitTextSecurity: 'disc' } as React.CSSProperties) : undefined}
+          {...(apiKey ? { 'data-1p-ignore': true, 'data-lpignore': 'true', 'data-bwignore': true, autoCapitalize: 'none', autoCorrect: 'off' } : {})}
           value={value ?? ''}
           disabled={disabled}
           placeholder={placeholder}
