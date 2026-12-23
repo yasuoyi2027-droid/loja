@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { after } from 'next/server';
 import { PixelBoot } from '@/components/PixelBoot';
+import { LivePing } from '@/components/LivePing';
 import { ShopProvider } from '@/components/ShopContext';
 import { getConfig, getCatalog } from '@/lib/page-data';
 import { campaign } from '@/lib/site';
@@ -34,6 +35,7 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
     <ShopProvider value={{ catalog: shown, campaign: campaign(cfg), storeName: cfg.store.name, carrierName: cfg.carrier.name, maxDays: promiseDays(cfg.delivery.options), delivery, freeShipping: catalog.freight.free && delivery[0].price === 0, cardOn: cfg.gateway.cardOn, carrierUrl: carrierUrl(cfg) }}>
       <div className="mobile-shell">{children}</div>
       <PixelBoot />
+      <LivePing />
     </ShopProvider>
   );
 }

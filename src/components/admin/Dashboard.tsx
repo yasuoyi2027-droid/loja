@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { Avatar, Badge, Card, EmptyState, PageHeader, Segmented, Stat, cardBase, cx, money } from './ui';
 import { Funnel } from './Funnel';
+import { LiveNow } from './LiveNow';
 import type { FunnelData } from '@/lib/visits';
 import { ORDER_STATUSES, STATUS_LABEL, STATUS_TONE, type OrderStatus } from '@/lib/tracking';
 
@@ -98,6 +99,8 @@ export function Dashboard({ orders, checklist, funnels, since }: { orders: DashO
       <PageHeader title="Visão geral" desc={`${orders.length} ${orders.length === 1 ? 'pedido' : 'pedidos'} desde o início · ${new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: TZ })}`}>
         <Segmented value={period} onChange={setPeriod} options={[{ value: 'today', label: 'Hoje' }, { value: 'yesterday', label: 'Ontem' }, { value: '7', label: '7 dias' }, { value: '30', label: '30 dias' }, { value: '90', label: '90 dias' }]} />
       </PageHeader>
+
+      <LiveNow />
 
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
         <Stat icon={Banknote} tone="green" label="Receita confirmada" value={money(m.revenue)} delta={m.revenueDelta} sub={`${m.paidCount} ${m.paidCount === 1 ? 'pagamento' : 'pagamentos'} · ${periodLabel}`} />
