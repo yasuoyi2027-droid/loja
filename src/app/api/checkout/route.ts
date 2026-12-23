@@ -139,7 +139,11 @@ export async function POST(req: Request) {
     // Um Pix por compra: toque repetido, conexão que caiu ou a mesma compra feita de novo abrem o Pix que já existe.
     // A fila por CPF faz o segundo pedido esperar o primeiro terminar de gerar o código.
     return await withLock('compra:' + customer.cpf, 120_000, async () => {
-      const open = await openPixOf({ customer, address, items, total: priced.total, delivery: ship.id }, cfg);
+      const open = await openPixOf({ customer, address, items, total: priced.total, delivery: ship.id }, cfg).catch((e) => { // a busca nunca impede a venda: sem ela, sai um Pix novo
+        console.error('[checkout] pix aberto', e);
+        alertOwner({ kind: 'site', key: 'pix-aberto', title: '🟡 Busca de Pix aberto falhou', lines: ['A venda seguiu normal, com um Pix novo.', e instanceof Error ? e.message : 'sem detalhe'] });
+        return undefined;
+      });
       if (!open) return place();
       if (note && note !== open.note) await DB.orders.update(open.id, { note });
       return NextResponse.json({ ok: true, orderId: open.id, total: open.total, trackingCode: open.trackingCode, view: await orderView(open, cfg) });
