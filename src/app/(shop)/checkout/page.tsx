@@ -2,7 +2,7 @@
 import { TopBar } from '@/components/TopBar';
 import { useCart, FALLBACK_IMG, useAddress, currentAddress, addressComplete as isAddressComplete } from '@/lib/store';
 import { ShopLink as Link } from '@/components/ShopLink';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { adInfo, track, utmInfo } from '@/lib/pixel';
 import { countVisit, visitorId } from '@/lib/visit-client';
@@ -36,6 +36,7 @@ export default function CheckoutPage() {
   const [couponOpen, setCouponOpen] = useState(false);
   const [tried, setTried] = useState(false);
   const [done, setDone] = useState(false);
+  const sending = useRef(false);
   const [shipId, setShipId] = useState('');
   const ship = delivery.find((o) => o.id === shipId) ?? delivery[0];
   const [pay, setPay] = useState({ pix: true, card: cardOn, cardForm: false });
@@ -102,7 +103,7 @@ export default function CheckoutPage() {
   const addressComplete = hydrated && isAddressComplete(addr);
 
   async function fazerPedido() {
-    if (loading) return;
+    if (sending.current) return; // vale na hora: o segundo toque chega antes de a tela mostrar que está enviando
     setError('');
     setTried(true);
     if (!addressComplete) return setError(addr.name ? 'Complete seu endereço e e-mail para continuar.' : 'Adicione seu endereço de entrega para continuar.');
@@ -115,6 +116,7 @@ export default function CheckoutPage() {
     const withCard = method === 'card' && pay.cardForm;
     const problem = withCard ? cardProblem(cardPayload(card)) : '';
     if (problem) return setError(problem);
+    sending.current = true;
     setLoading(true);
     let placed = false;
     try {
@@ -138,7 +140,7 @@ export default function CheckoutPage() {
     } catch {
       setError('Sem conexão. Verifique sua internet e tente novamente.');
     } finally {
-      if (!placed) setLoading(false); // pedido feito: segue no aviso até a tela do Pix abrir
+      if (!placed) { sending.current = false; setLoading(false); } // pedido feito: segue no aviso até a tela do Pix abrir
     }
   }
 

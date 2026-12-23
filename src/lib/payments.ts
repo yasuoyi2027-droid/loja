@@ -34,6 +34,21 @@ const unpack = (v: string): [GatewayId, string] => {
 /** Pedido Pix em aberto sem código válido: a página do pedido oferece gerar outro. */
 export const canMakePix = (o: Order, cfg: Config) => o.status === 'pix_pending' && o.payment.method === 'pix' && !livePix(o) && pixGateways(cfg).length > 0;
 
+/**
+ * Pix ainda válido da mesma compra: mesmo cliente, endereço, itens, entrega e valor. Mudou qualquer um, é outra compra.
+ * Pix de um gateway que não está mais em uso não é aproveitado: quem trocou de gateway quer o código novo.
+ */
+export async function openPixOf(want: Pick<Order, 'customer' | 'address' | 'items' | 'total'> & { delivery: string }, cfg: Config): Promise<Order | undefined> {
+  const list = (o: { items: Order['items'] }) => o.items.map((i) => `${i.sku}x${i.qty}`).sort().join('|');
+  const same = <T extends object>(a: T, b: T) => (Object.keys(b) as (keyof T)[]).every((k) => a[k] === b[k]);
+  const active = pixGateways(cfg);
+  const recent = await DB.orders.openByCpf(want.customer.cpf ?? '', new Date(Date.now() - 2 * PIX_LIFE).toISOString());
+  return recent.find((o) =>
+    o.payment.method === 'pix' && !o.payment.txError && !!livePix(o) && active.includes(o.payment.gateway ?? 'ironpay') &&
+    same(o.customer, want.customer) && same(o.address, want.address) && list(o) === list(want) &&
+    o.delivery?.id === want.delivery && Math.abs(o.total - want.total) < 0.01);
+}
+
 async function settle(id: string, tx: Tx) {
   const o = await DB.orders.get(id);
   if (!o || tx.state !== 'paid') return;

@@ -278,6 +278,8 @@ export const DB = {
   orders: {
     list: async () => (await db.all<Row>('SELECT doc FROM orders ORDER BY created_at DESC')).map(parse),
     byStatus: async (status: OrderStatus) => (await db.all<Row>('SELECT doc FROM orders WHERE status = ? ORDER BY created_at DESC', status)).map(parse),
+    /** Pedidos ainda não pagos deste CPF, feitos a partir de `since`, do mais novo para o mais antigo. */
+    openByCpf: async (cpf: string, since: string) => (await db.all<Row>("SELECT doc FROM orders WHERE status = 'pix_pending' AND created_at >= ? AND json_extract(doc, '$.customer.cpf') = ? ORDER BY created_at DESC LIMIT 20", since, cpf)).map(parse),
     get: async (id: string): Promise<Order | undefined> => { const r = await db.get<Row>('SELECT doc FROM orders WHERE id = ?', id); return r ? parse(r) : undefined; },
     byTracking: async (code: string): Promise<Order | undefined> => { const r = await db.get<Row>('SELECT doc FROM orders WHERE tracking = ?', code); return r ? parse(r) : undefined; },
     /** Grava o pedido e tira as unidades do estoque na mesma transação. Lança StockError se faltar. */

@@ -4,12 +4,12 @@ import { notifyNewOrder } from '@/lib/orders';
 import { clientIp, tooMany } from '@/lib/ratelimit';
 import { cardProblem, validCpf, validEmail } from '@/lib/validators';
 import { pixGateways } from '@/lib/gateway';
-import { chargeCard, makePix } from '@/lib/payments';
+import { chargeCard, makePix, openPixOf } from '@/lib/payments';
 import { publicOrigin } from '@/lib/origin';
 import { activeOptions, promise } from '@/lib/delivery';
 import { priceOrder } from '@/lib/pricing';
 import { UFS } from '@/data/products';
-import { dbMode } from '@/lib/sqlite';
+import { dbMode, withLock } from '@/lib/sqlite';
 import { isAdmin } from '@/lib/auth';
 import { orderView } from '@/lib/order-view';
 import { cleanAd, sendPurchase } from '@/lib/meta-capi';
@@ -93,44 +93,57 @@ export async function POST(req: Request) {
       }
     }
 
-    const visitor = cleanVisitor(body?.visitor);
-    const visit = visitor && !(await isAdmin()) ? visitOf(visitor) : undefined; // compra de teste do lojista não entra no funil
-    const id = makeOrderId();
-    const order: Order = {
-      id,
-      createdAt: new Date().toISOString(),
-      status: 'pix_pending', // aguardando pagamento (só muda para "paid" com a confirmação do gateway)
-      trackingCode: await makeTrackingCode(), // o cliente já acompanha pelo site da transportadora desde o pedido
-      customer,
-      address,
-      items: priced.lines.map((l) => ({ sku: l.sku, title: l.title, variant: l.name, qty: l.qty, price: l.unit })),
-      subtotal: priced.itemsTotal,
-      freight: priced.freight,
-      delivery: promise(ship),
-      discount: Math.round((priced.coupons + priced.pixDiscount) * 100) / 100,
-      total: priced.total,
-      note: clean(body?.note, 200) || undefined,
-      payment: { method },
-      visit,
-      ad: cfg.pixel.metaToken ? cleanAd(body?.ad, clientIp(req.headers), req.headers.get('user-agent')) : undefined,
-      utmify: utmifyReady(cfg) ? { utm: cleanUtm(body?.utm) } : undefined,
+    const items = priced.lines.map((l) => ({ sku: l.sku, title: l.title, variant: l.name, qty: l.qty, price: l.unit }));
+    const note = clean(body?.note, 200) || undefined;
+    const place = async () => {
+      const visitor = cleanVisitor(body?.visitor);
+      const visit = visitor && !(await isAdmin()) ? visitOf(visitor) : undefined; // compra de teste do lojista não entra no funil
+      const id = makeOrderId();
+      const order: Order = {
+        id,
+        createdAt: new Date().toISOString(),
+        status: 'pix_pending', // aguardando pagamento (só muda para "paid" com a confirmação do gateway)
+        trackingCode: await makeTrackingCode(), // o cliente já acompanha pelo site da transportadora desde o pedido
+        customer,
+        address,
+        items,
+        subtotal: priced.itemsTotal,
+        freight: priced.freight,
+        delivery: promise(ship),
+        discount: Math.round((priced.coupons + priced.pixDiscount) * 100) / 100,
+        total: priced.total,
+        note,
+        payment: { method },
+        visit,
+        ad: cfg.pixel.metaToken ? cleanAd(body?.ad, clientIp(req.headers), req.headers.get('user-agent')) : undefined,
+        utmify: utmifyReady(cfg) ? { utm: cleanUtm(body?.utm) } : undefined,
+      };
+      await DB.orders.place(order);
+      if (visit) after(() => markVisit(visit, 'order').catch((e) => console.error('[funil]', e)));
+      if (charge) {
+        const origin = await publicOrigin();
+        if (method === 'card') {
+          const r = await chargeCard(id, card, origin);
+          if (!r.ok) return NextResponse.json({ ok: false, code: 'card', error: r.error }, { status: 402 });
+        } else await makePix(id, origin).catch((e) => { // o pedido já existe: o cliente gera o Pix na página dele
+          console.error('[checkout] pix', id, e);
+          alertOwner({ kind: 'pix', key: 'pix-erro', title: '🔴 Erro ao gerar o Pix', lines: [`Pedido ${id}.`, e instanceof Error ? e.message : 'sem detalhe'] });
+        });
+      } else alertOwner({ kind: 'pix', key: 'sem-gateway', title: '🔴 Pedido sem cobrança', lines: [`Pedido ${id}.`, 'Nenhum gateway com chave salva. Veja em Pagamento, no painel.'] });
+      after(() => sendUtmify(id).catch((e) => console.error('[utmify]', e)));
+      after(() => sendPurchase(id).catch((e) => console.error('[meta]', e))); // 1 Pix gerado = 1 compra; sem Pix ainda, não envia
+      after(async () => { const o = await DB.orders.get(id); if (o?.status === 'pix_pending') await notifyNewOrder(o); });
+      return NextResponse.json({ ok: true, orderId: id, total: order.total, trackingCode: order.trackingCode, view: await orderView((await DB.orders.get(id)) ?? order, cfg) });
     };
-    await DB.orders.place(order);
-    if (visit) after(() => markVisit(visit, 'order').catch((e) => console.error('[funil]', e)));
-    if (charge) {
-      const origin = await publicOrigin();
-      if (method === 'card') {
-        const r = await chargeCard(id, card, origin);
-        if (!r.ok) return NextResponse.json({ ok: false, code: 'card', error: r.error }, { status: 402 });
-      } else await makePix(id, origin).catch((e) => { // o pedido já existe: o cliente gera o Pix na página dele
-        console.error('[checkout] pix', id, e);
-        alertOwner({ kind: 'pix', key: 'pix-erro', title: '🔴 Erro ao gerar o Pix', lines: [`Pedido ${id}.`, e instanceof Error ? e.message : 'sem detalhe'] });
-      });
-    } else alertOwner({ kind: 'pix', key: 'sem-gateway', title: '🔴 Pedido sem cobrança', lines: [`Pedido ${id}.`, 'Nenhum gateway com chave salva. Veja em Pagamento, no painel.'] });
-    after(() => sendUtmify(id).catch((e) => console.error('[utmify]', e)));
-    after(() => sendPurchase(id).catch((e) => console.error('[meta]', e))); // 1 Pix gerado = 1 compra; sem Pix ainda, não envia
-    after(async () => { const o = await DB.orders.get(id); if (o?.status === 'pix_pending') await notifyNewOrder(o); });
-    return NextResponse.json({ ok: true, orderId: id, total: order.total, trackingCode: order.trackingCode, view: await orderView((await DB.orders.get(id)) ?? order, cfg) });
+    if (method !== 'pix' || !charge) return await place();
+    // Um Pix por compra: toque repetido, conexão que caiu ou a mesma compra feita de novo abrem o Pix que já existe.
+    // A fila por CPF faz o segundo pedido esperar o primeiro terminar de gerar o código.
+    return await withLock('compra:' + customer.cpf, 120_000, async () => {
+      const open = await openPixOf({ customer, address, items, total: priced.total, delivery: ship.id }, cfg);
+      if (!open) return place();
+      if (note && note !== open.note) await DB.orders.update(open.id, { note });
+      return NextResponse.json({ ok: true, orderId: open.id, total: open.total, trackingCode: open.trackingCode, view: await orderView(open, cfg) });
+    });
   } catch (e) {
     if (e instanceof StockError) {
       return NextResponse.json({ ok: false, code: 'stock', error: e.left > 0 ? `Só restam ${e.left} unidades do modelo ${e.variant}. Ajuste a quantidade no carrinho.` : `O modelo ${e.variant} acabou de esgotar. Escolha outro para continuar.` }, { status: 409 });
