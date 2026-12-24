@@ -50,6 +50,7 @@ export default function LojaAdmin() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Field icon={Tag} label="Nome" value={s.promoName} onChange={(v) => patch('store', { promoName: v })} placeholder="Ex.: Ofertas Relâmpago" maxLength={30} />
               <Field icon={CalendarX} label="Último dia" type="date" value={s.campaignEnds} onChange={(v) => patch('store', { campaignEnds: v })} />
+              <Field icon={Tag} label="Cupom" value={s.promoCoupon} onChange={(v) => patch('store', { promoCoupon: v.toUpperCase() })} placeholder="Ex.: PRORROGABLACK" maxLength={20} hint="Dá nome ao desconto que já está no preço. Em branco = sem cupom." />
             </div>
             <p className="text-[12.5px] text-slate-500 mt-3 leading-snug">Sem data, o cronômetro vai até 23:59 e recomeça todo dia, com a data de entrega de quem pede hoje. Com o último dia preenchido, ele mostra “Termina em” até esse dia e depois a faixa some. Nome em branco esconde a faixa.</p>
           </Card>

@@ -8,6 +8,7 @@ import { useShop } from '@/components/ShopContext';
 import { fmtCount, fmtRating } from '@/lib/format';
 import { TopBar } from '@/components/TopBar';
 import { BottomNav } from '@/components/BottomNav';
+import { PromoBanner } from '@/components/Promo';
 import { CouponSheet } from '@/components/CouponSheet';
 import { I } from '@/components/icons';
 import { ProductCard } from '@/components/ProductCard';
@@ -15,7 +16,7 @@ import { ProductCard } from '@/components/ProductCard';
 type HomeReview = { user: string; text: string; variation?: string };
 
 export function HomeClient({ rating, total, sold, source, review, footer }: { rating: number; total: number; sold: string; source: string; review: HomeReview | null; footer: React.ReactNode }) {
-  const { catalog: PRODUCT, campaign, maxDays, freeShipping, cardOn } = useShop();
+  const { catalog: PRODUCT, campaign, coupon, maxDays, freeShipping, cardOn } = useShop();
   const MODELS = modelsOf(PRODUCT);
   const others = extraCards(PRODUCT);
   const cupom = PRODUCT.coupons.length > 0;
@@ -41,13 +42,14 @@ export function HomeClient({ rating, total, sold, source, review, footer }: { ra
     <>
       <TopBar showBack={false} tone="brand" />
       <main className="bg-[#f5f5f5] pb-20">
+        <PromoBanner href={productHref} off={off} />
         {/* Banner principal */}
         <div className="bg-gradient-to-b from-brand to-[#f5f5f5] px-3 pt-1 pb-3">
           <Link href={productHref} className="relative block h-[176px] rounded-xl overflow-hidden bg-[#111] shadow-sm">
             <img src={PRODUCT.images[0]} alt="" className="absolute inset-y-0 right-0 h-full w-[62%] object-cover" />
             <div className="absolute inset-0 bg-[linear-gradient(90deg,#111_39%,rgba(17,17,17,.72)_55%,rgba(17,17,17,0)_85%)]" />
             <div className="relative h-full flex flex-col justify-center pl-4 pr-[42%] text-white">
-              <div className="text-[12px] leading-none"><b className="uppercase font-extrabold">{campaign || 'Oferta da loja'}</b></div>
+              <div className="text-[12px] leading-none"><b className="uppercase font-extrabold">{coupon ? 'Oferta da loja' : campaign || 'Oferta da loja'}</b></div>
               <div className="font-extrabold text-[19px] leading-tight mt-2">Espelho de corpo inteiro 170x70</div>
               <div className="text-[12px] text-white/75 mt-1">moldura em alumínio · suporte de chão</div>
               <div className="mt-2 flex items-baseline gap-1.5">
@@ -62,7 +64,7 @@ export function HomeClient({ rating, total, sold, source, review, footer }: { ra
         <section className="mx-3 bg-white rounded-xl grid grid-cols-3 divide-x divide-gray-100 text-center py-2.5">
           {[
             { Icon: I.Truck, t: freeShipping ? 'Frete grátis' : sumCoupons(PRODUCT, 'frete') > 0 ? 'Frete com desconto' : 'Entrega em todo o Brasil', c: 'text-emerald-600' },
-            cupom ? { Icon: I.Ticket, t: 'Cupom já aplicado', c: 'text-brand' } : { Icon: I.Pix, t: 'Pagamento no Pix', c: '' },
+            cupom || coupon ? { Icon: I.Ticket, t: 'Cupom já aplicado', c: 'text-brand' } : { Icon: I.Pix, t: 'Pagamento no Pix', c: '' },
             { Icon: I.Shield, t: '7 dias para devolver', c: 'text-sky-600' },
           ].map(({ Icon, t, c }) => (
             <div key={t} className="flex flex-col items-center gap-1 px-1">

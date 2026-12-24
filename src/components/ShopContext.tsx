@@ -6,6 +6,7 @@ import type { DeliveryOption } from '@/lib/delivery';
 export type ShopInfo = {
   catalog: Catalog; // estoque limitado a 10 por modelo: o número real não sai do servidor
   campaign: string; // nome da campanha em andamento, ou vazio
+  coupon: string; // cupom da campanha, já aplicado para todos, ou vazio
   storeName: string;
   carrierName: string;
   maxDays: number;

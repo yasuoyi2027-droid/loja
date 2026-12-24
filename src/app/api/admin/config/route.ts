@@ -170,9 +170,12 @@ function clean(body: any, cur: Config, host: string) {
     if (s.siteUrl && cur.carrier.domain && cleanDomain(s.siteUrl) === cur.carrier.domain) throw new Invalid('Este domínio está em uso no site da transportadora.');
     const campaignEnds = text(s.campaignEnds, 10);
     if (campaignEnds && !/^\d{4}-\d{2}-\d{2}$/.test(campaignEnds)) throw new Invalid('Último dia da promoção: data inválida.');
+    // painel aberto antes desta versão não manda o campo: fica como está
+    const promoCoupon = s.promoCoupon === undefined ? cur.store.promoCoupon : text(s.promoCoupon, 20).toUpperCase();
+    if (promoCoupon && !/^[A-Z0-9]{2,20}$/.test(promoCoupon)) throw new Invalid('Cupom da promoção: use só letras e números, sem espaço.');
     out.store = {
       name, supportEmail, supportWhatsapp: wa, siteUrl: url(s.siteUrl, 'Endereço do site'),
-      promoName: text(s.promoName, 30), campaignEnds, cnpj, companyName: text(s.companyName, 120), companyAddress: text(s.companyAddress, 200),
+      promoName: text(s.promoName, 30), campaignEnds, promoCoupon, cnpj, companyName: text(s.companyName, 120), companyAddress: text(s.companyAddress, 200),
       expireDays: int(s.expireDays, 0, 60, 'Cancelar pedido não pago'), reminderHours: int(s.reminderHours, 0, 47, 'Lembrete de pagamento'),
     };
   }

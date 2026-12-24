@@ -115,6 +115,7 @@ export type Config = {
     siteUrl?: string; // usado nos links dos e-mails
     promoName?: string; // nome da promoção mostrado na loja; vazio = sem promoção
     campaignEnds?: string; // AAAA-MM-DD, último dia da campanha
+    promoCoupon?: string; // código do cupom da campanha: dá nome ao desconto que já está no preço; vazio = sem cupom
     expireDays: number; // cancela pedido não pago depois de N dias (0 = nunca)
     reminderHours: number; // lembra o cliente depois de N horas sem pagar (0 = nunca)
     companyName?: string;
@@ -245,7 +246,8 @@ export const DEFAULT_CONFIG: Config = {
     supportEmail: 'suporte@achadinhoshow.com.br',
     supportWhatsapp: '5511921880012',
     siteUrl: 'https://achadinhoshow.shop',
-    promoName: 'Ofertas Relâmpago',
+    promoName: 'Black Friday Prorrogada',
+    promoCoupon: 'PRORROGABLACK',
     campaignEnds: '',
     expireDays: 5,
     reminderHours: 6,
@@ -348,7 +350,7 @@ export const DB = {
       const c = (await kvGet<Partial<Config>>('config')) ?? {};
       const D = DEFAULT_CONFIG;
       const store = { ...D.store, ...c.store };
-      if (store.promoName === 'Black Friday prorrogada') store.promoName = D.store.promoName; // nome antigo da promoção
+      if (c.store && c.store.promoCoupon === undefined) store.promoName = D.store.promoName; // salvo antes de existir o cupom: entra a campanha atual
       return {
         pixel: { ...D.pixel, ...c.pixel, events: { ...D.pixel.events, ...(c.pixel?.events ?? {}) } },
         gateway: { ...D.gateway, ...c.gateway },

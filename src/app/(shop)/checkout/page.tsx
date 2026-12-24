@@ -8,6 +8,7 @@ import { adInfo, track, utmInfo } from '@/lib/pixel';
 import { countVisit, visitorId } from '@/lib/visit-client';
 import { priceOrder, brl, type PayMethod } from '@/lib/pricing';
 import { useShop } from '@/components/ShopContext';
+import { CouponApplied } from '@/components/Promo';
 import { findItem, pixCheaper, priceNote, sumCoupons } from '@/data/products';
 import { I } from '@/components/icons';
 import { Waiting } from '@/components/OrderProblem';
@@ -19,7 +20,7 @@ import { rememberOrder } from '@/lib/last-order';
 
 
 export default function CheckoutPage() {
-  const { catalog: PRODUCT, delivery, cardOn, storeName } = useShop();
+  const { catalog: PRODUCT, delivery, cardOn, storeName, coupon } = useShop();
   const cartItems = useCart((s) => s.items);
   const removeMany = useCart((s) => s.removeMany);
   const items = useMemo(() => cartItems.filter((i) => i.selected !== false), [cartItems]);
@@ -288,6 +289,7 @@ export default function CheckoutPage() {
         </section>
 
         {/* Cupons */}
+        <CouponApplied amount={priced.productDiscount} className="mt-2 p-3" />
         {PRODUCT.coupons.length > 0 && (
         <button onClick={() => setCouponOpen(true)} className="w-full bg-white mt-2 p-3 flex items-center justify-between text-sm text-left">
           <span className="flex items-center gap-2"><I.Ticket className="w-5 h-5 text-brand" /> Cupons de desconto</span>
@@ -336,7 +338,7 @@ export default function CheckoutPage() {
         <section className="bg-white mt-2 p-3 text-sm">
           <div className="font-bold mb-2">Detalhes do pagamento</div>
           <Row k={`Total dos produtos (${priced.units})`} v={brl(priced.gross)} />
-          <Row k="Desconto no produto" v={'-' + brl(priced.productDiscount)} color />
+          <Row k={coupon && priced.productDiscount > 0 ? `Cupom ${coupon}` : 'Desconto no produto'} v={'-' + brl(priced.productDiscount)} color />
           {priced.coupons > 0 && <Row k="Cupons de desconto" v={'-' + brl(priced.coupons)} color />}
           {priced.pixDiscount > 0 && <Row k="Desconto Pix" v={'-' + brl(priced.pixDiscount)} color />}
           <Row k="Frete" v={brl(priced.freightFull)} />

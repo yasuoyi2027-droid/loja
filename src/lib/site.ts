@@ -15,6 +15,9 @@ export function campaign(cfg: Config) {
   return name;
 }
 
+/** Cupom da campanha, que já vale para todo mundo enquanto ela durar. */
+export const campaignCoupon = (cfg: Config) => (campaign(cfg) ? (cfg.store.promoCoupon || '').trim() : '');
+
 /** Contatos para o cliente. O número de exemplo não vira botão. */
 export function contacts(cfg: Config) {
   const wa = (cfg.store.supportWhatsapp || '').replace(/\D/g, '');

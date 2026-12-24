@@ -11,6 +11,7 @@ import { BottomBar } from '@/components/BottomBar';
 import { VariantSheet } from '@/components/VariantSheet';
 import { FlashStrip } from '@/components/FlashStrip';
 import { campaign } from '@/lib/site';
+import { CouponApplied } from '@/components/Promo';
 import { activeOptions, deliveryText, untilOf } from '@/lib/delivery';
 import { ProductScope } from '@/components/ShopContext';
 import { Price } from '@/components/Price';
@@ -118,6 +119,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
           </span>
         </div>
 
+        {camp && <CouponApplied amount={Math.round((p.priceFrom - p.priceOthers) * 100) / 100} className="border-t border-line px-3 py-3" />}
         <CouponRow />
 
         <Link href="/trocas" className="border-t border-line px-3 h-12 flex items-center gap-2.5 text-[14px] text-ink">

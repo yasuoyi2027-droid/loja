@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { priceOrder, brl, MAX_QTY_PER_LINE } from '@/lib/pricing';
 import { useShop } from '@/components/ShopContext';
+import { CouponApplied } from '@/components/Promo';
 import { findItem, pixCheaper, sumCoupons } from '@/data/products';
 
 export default function CarrinhoPage() {
@@ -130,6 +131,8 @@ export default function CarrinhoPage() {
               );
             })}
           </div>
+
+          <CouponApplied amount={pix?.productDiscount ?? 0} className="rounded-lg border border-gray-100 p-3" />
 
           {PRODUCT.coupons.length > 0 && (
           <button onClick={() => setCouponOpen(true)} className="w-full border border-gray-100 rounded-lg bg-white text-left">
